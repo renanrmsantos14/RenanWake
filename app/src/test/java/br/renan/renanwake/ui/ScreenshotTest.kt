@@ -1,0 +1,188 @@
+package br.renan.renanwake.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import br.renan.renanwake.alarm.Alarm
+import br.renan.renanwake.history.Streaks
+import br.renan.renanwake.permissions.PermissionStatus
+import br.renan.renanwake.pose.BodySeen
+import br.renan.renanwake.pose.CounterState
+import br.renan.renanwake.pose.Point
+import br.renan.renanwake.pose.PoseFrame
+import br.renan.renanwake.pose.PushupCounter
+import br.renan.renanwake.pose.PushupPhase
+import br.renan.renanwake.pose.RepEvent
+import br.renan.renanwake.ring.DoneScreen
+import br.renan.renanwake.ring.DoneUi
+import br.renan.renanwake.ring.EmergencyCard
+import br.renan.renanwake.ring.EmergencyProblem
+import br.renan.renanwake.ring.PoseUi
+import br.renan.renanwake.ring.RingScreen
+import br.renan.renanwake.ui.theme.RenanWakeTheme
+import br.renan.renanwake.ui.theme.WakeColors
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Prints das telas, gerados no CI (Roborazzi + Robolectric, sem emulador) em `app/build/prints`.
+ * Só dados fictícios. A câmera é um fundo falso com um esqueleto sintético.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h760dp-xhdpi")
+class ScreenshotTest {
+    private val monday = LocalDate.of(2026, 12, 7)
+    private val thursday = monday.plusDays(3)
+    private val fourDays = (0L..3L).map { monday.plusDays(it) }.toSet()
+    private val allGranted = PermissionStatus(camera = true, notifications = true, exactAlarms = true, fullScreen = true)
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        captureRoboImage("build/prints/$name.png") { RenanWakeTheme { content() } }
+    }
+
+    @Test
+    fun lista() = shot("lista") {
+        AlarmListScreen(
+            alarms = listOf(
+                Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10),
+                Alarm(id = 2, hour = 9, minute = 0, days = setOf(6, 7), enabled = false, pushups = 20),
+            ),
+            streak = Streaks.ui(fourDays, thursday),
+            permissions = allGranted,
+            onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
+            onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
+        )
+    }
+
+    @Test
+    fun listaPrimeiroUso() = shot("lista-primeiro-uso") {
+        AlarmListScreen(
+            alarms = emptyList(),
+            streak = Streaks.ui(emptySet(), thursday),
+            permissions = allGranted.copy(camera = false, fullScreen = false),
+            onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
+            onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
+        )
+    }
+
+    @Test
+    fun edicao() = shot("edicao") {
+        AlarmEditScreen(
+            editor = Editor(Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10), isNew = false),
+            soundTitle = "Alarme padrão do sistema",
+            onChange = {}, onPickSound = {}, onSave = {}, onDelete = {}, onClose = {},
+        )
+    }
+
+    // Corpo visto de frente, celular no chão: imagem de 480 x 640.
+    private fun pose(elbowOut: Float, drop: Float, hands: Boolean = true) = PoseUi(
+        PoseFrame(
+            timestampMs = 0,
+            nose = Point(240f, 190f + drop, 0.9f),
+            leftShoulder = Point(165f, 270f + drop, 0.9f),
+            rightShoulder = Point(315f, 270f + drop, 0.9f),
+            leftElbow = Point(150f - elbowOut, 365f + drop / 2, 0.9f),
+            rightElbow = Point(330f + elbowOut, 365f + drop / 2, 0.9f),
+            leftWrist = if (hands) Point(160f, 460f, 0.9f) else null,
+            rightWrist = if (hands) Point(320f, 460f, 0.9f) else null,
+        ),
+        width = 480,
+        height = 640,
+    )
+
+    private fun state(
+        reps: Int,
+        phase: PushupPhase,
+        hint: String?,
+        depth: Float = 0f,
+        elbowDeg: Float? = null,
+        seen: BodySeen = BodySeen(shoulders = true, elbows = true, wrists = true),
+        calibration: Float = 1f,
+        event: RepEvent? = null,
+    ) = CounterState(
+        reps = reps, target = 10, phase = phase, done = false, hint = hint, depth = depth, elbowDeg = elbowDeg,
+        seen = seen, calibration = calibration, event = event, eventSeq = if (event == null) 0 else 1,
+    )
+
+    private fun ring(name: String, counter: CounterState, pose: PoseUi?, emergencyInSeconds: Int = 134) = shot(name) {
+        RingScreen(
+            counter = counter,
+            pose = pose,
+            cameraGranted = true,
+            cameraError = null,
+            emergencyInSeconds = emergencyInSeconds,
+            onRequestCamera = {},
+            onOpenEmergency = {},
+            camera = { modifier ->
+                Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF3A4A52), Color(0xFF1B262B)))))
+            },
+        )
+    }
+
+    @Test
+    fun flexoesCalibrando() = ring(
+        "flexoes-1-calibrando",
+        state(0, PushupPhase.CALIBRATING, PushupCounter.HINT_STRAIGHTEN, elbowDeg = 171f, calibration = 0.6f),
+        pose(elbowOut = 0f, drop = 0f),
+    )
+
+    @Test
+    fun flexoesDescendo() = ring(
+        "flexoes-2-descendo",
+        state(3, PushupPhase.UP, PushupCounter.HINT_GO_DOWN, depth = 0.55f, elbowDeg = 128f),
+        pose(elbowOut = 45f, drop = 70f),
+    )
+
+    @Test
+    fun flexoesContou() = ring(
+        "flexoes-3-contou",
+        state(4, PushupPhase.UP, PushupCounter.HINT_GO_DOWN, depth = 0.05f, elbowDeg = 168f, event = RepEvent.COUNTED),
+        pose(elbowOut = 0f, drop = 0f),
+    )
+
+    @Test
+    fun flexoesNaoContou() = ring(
+        "flexoes-4-nao-contou",
+        state(4, PushupPhase.UP, PushupCounter.HINT_GO_DOWN, depth = 0.1f, elbowDeg = 160f, event = RepEvent.SHALLOW),
+        pose(elbowOut = 10f, drop = 10f),
+    )
+
+    @Test
+    fun flexoesSemMaos() = ring(
+        "flexoes-5-sem-maos",
+        state(
+            4, PushupPhase.NO_BODY, PushupCounter.HINT_NO_HANDS,
+            seen = BodySeen(shoulders = true, elbows = true, wrists = false),
+        ),
+        pose(elbowOut = 0f, drop = 0f, hands = false),
+        emergencyInSeconds = 0,
+    )
+
+    @Test
+    fun emergencia() = shot("emergencia") {
+        Box(
+            Modifier.fillMaxSize().background(WakeColors.BackgroundDeep).padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            EmergencyCard(problem = EmergencyProblem(37, 48, 219), wrong = true, onSubmit = {}, onDismiss = {})
+        }
+    }
+
+    @Test
+    fun concluido() = shot("concluido") {
+        DoneScreen(done = DoneUi(pushups = 10, streak = Streaks.ui(fourDays, thursday)), onContinue = {})
+    }
+}
