@@ -22,12 +22,32 @@ data class PoseFrame(
 
 enum class PushupPhase { CALIBRATING, UP, DOWN, NO_BODY }
 
+/** O que aconteceu com a última tentativa de flexão. */
+enum class RepEvent { COUNTED, SHALLOW, PHONE_MOVED, TOO_FAST, BODY_LOST }
+
+/** Partes do corpo que o contador está enxergando neste quadro. */
+data class BodySeen(val shoulders: Boolean, val elbows: Boolean, val wrists: Boolean) {
+    companion object {
+        val NONE = BodySeen(shoulders = false, elbows = false, wrists = false)
+    }
+}
+
 data class CounterState(
     val reps: Int,
     val target: Int,
     val phase: PushupPhase,
     val done: Boolean,
     val hint: String?,
+    /** Profundidade da descida: 0 = em cima, 1 = fundo exigido para contar. */
+    val depth: Float = 0f,
+    /** Ângulo médio dos cotovelos em graus, quando visíveis. */
+    val elbowDeg: Float? = null,
+    val seen: BodySeen = BodySeen.NONE,
+    /** Progresso da calibração, de 0 a 1. */
+    val calibration: Float = 0f,
+    /** Último evento de repetição; [eventSeq] sobe a cada evento novo. */
+    val event: RepEvent? = null,
+    val eventSeq: Int = 0,
 )
 
 /**
@@ -68,6 +88,8 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val minShoulderShare: Float = 0.5f,
         /** Falhas de detecção até este tempo não interrompem a contagem. */
         val dropoutGraceMs: Long = 300,
+        /** Profundidade mínima de uma descida para avisar "não contou" (abaixo disso é só ruído). */
+        val minAttemptDepth: Float = 0.4f,
         /**
          * Quadro com largura de ombros fora de [1/x, x] da média recente é falha do detector
          * (em vídeo real ela caiu de 70 px para 2 px num quadro) e conta como sem corpo.
@@ -111,12 +133,32 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     private var rejected = false
     private var repStartMs = 0L
     private var maxDrift = 0f
+    private var maxDepth = 0f
 
-    val state: CounterState get() = CounterState(reps, target, phase, done, hint)
+    // Feedback para a tela
+    private var depth = 0f
+    private var elbowDeg: Float? = null
+    private var seen = BodySeen.NONE
+    private var calProgress = 0f
+    private var event: RepEvent? = null
+    private var eventSeq = 0
+
+    val state: CounterState
+        get() = CounterState(reps, target, phase, done, hint, depth, elbowDeg, seen, calProgress, event, eventSeq)
+
+    private fun emit(e: RepEvent) {
+        event = e
+        eventSeq++
+    }
 
     fun onFrame(f: PoseFrame): CounterState {
         if (done) return state
         val ts = f.timestampMs
+        seen = BodySeen(
+            shoulders = ok(f.leftShoulder) != null && ok(f.rightShoulder) != null,
+            elbows = ok(f.leftElbow) != null || ok(f.rightElbow) != null,
+            wrists = ok(f.leftWrist) != null && ok(f.rightWrist) != null,
+        )
         val raw = extract(f)?.takeUnless { emaInit && (it.sw > eSw * config.maxShoulderJump || it.sw * config.maxShoulderJump < eSw) }
         val last = lastSeenMs
 
@@ -129,6 +171,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         if (last == null || phase == PushupPhase.NO_BODY || ts - last > config.dropoutGraceMs) resume()
         lastSeenMs = ts
         val b = smooth(raw, ts)
+        elbowDeg = b.angle.takeUnless { it.isNaN() }
         val signal = (b.wy - b.sy) / b.sw
 
         if (phase == PushupPhase.CALIBRATING) calibrate(b, signal, ts) else track(b, signal, ts)
@@ -136,8 +179,15 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     }
 
     private fun enterNoBody() {
+        if (phase == PushupPhase.DOWN || (descending && maxDepth >= config.minAttemptDepth)) emit(RepEvent.BODY_LOST)
         phase = PushupPhase.NO_BODY
-        hint = HINT_FRAME
+        hint = when {
+            seen.shoulders && !seen.wrists -> HINT_NO_HANDS
+            seen.wrists && !seen.shoulders -> HINT_NO_SHOULDERS
+            else -> HINT_FRAME
+        }
+        depth = 0f
+        elbowDeg = null
         emaInit = false
         resetCalibration()
         armed = false
@@ -172,6 +222,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         if (calCount == 0) calStartMs = ts
         calCount++
         calSum += signal
+        calProgress = ((ts - calStartMs).toFloat() / config.calibrationMs).coerceIn(0f, 1f)
         if (ts - calStartMs >= config.calibrationMs) {
             baseline = (calSum / calCount).toFloat()
             phase = PushupPhase.UP
@@ -183,6 +234,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
 
     private fun track(b: Body, signal: Float, ts: Long) {
         val base = baseline ?: return
+        depth = ((base - signal) / (base * (1f - config.downRatio))).coerceIn(0f, 1f)
         val isUp = if (b.angle.isNaN()) signal >= base * config.upRatio
         else signal >= base * config.upRatioWithElbow && b.angle >= config.minUpElbowDeg
         val downLevel = base * config.downRatio
@@ -211,10 +263,13 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     rejected = false
                     repStartMs = ts
                     maxDrift = 0f
+                    maxDepth = 0f
                 }
                 updateDrift(b)
+                if (depth > maxDepth) maxDepth = depth
                 if (isUp) {
                     // Voltou sem chegar embaixo: flexão rasa ou movimento rejeitado.
+                    if (!rejected && maxDepth >= config.minAttemptDepth) emit(RepEvent.SHALLOW)
                     clearRep()
                     setTop(b, signal)
                     hint = HINT_GO_DOWN
@@ -225,6 +280,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                 if (maxDrift > config.maxWristDrift) {
                     rejected = true
                     hint = HINT_STEADY
+                    emit(RepEvent.PHONE_MOVED)
                     return
                 }
                 val elbowOk = b.angle.isNaN() || b.angle <= config.maxElbowDownDeg
@@ -237,14 +293,17 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     } else {
                         rejected = true
                         hint = HINT_STEADY
+                        emit(RepEvent.PHONE_MOVED)
                     }
                 }
             }
             PushupPhase.DOWN -> {
                 updateDrift(b)
                 if (!isUp) return
-                val valid = maxDrift <= config.maxWristDrift && ts - repStartMs >= config.minRepMs
+                val steady = maxDrift <= config.maxWristDrift
+                val valid = steady && ts - repStartMs >= config.minRepMs
                 if (valid) reps++
+                emit(if (valid) RepEvent.COUNTED else if (steady) RepEvent.TOO_FAST else RepEvent.PHONE_MOVED)
                 phase = PushupPhase.UP
                 clearRep()
                 setTop(b, signal)
@@ -252,7 +311,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     done = true
                     hint = HINT_DONE
                 } else {
-                    hint = if (valid) HINT_GO_DOWN else HINT_SLOWER
+                    hint = if (valid) HINT_GO_DOWN else if (steady) HINT_SLOWER else HINT_STEADY
                 }
             }
             else -> Unit
@@ -274,11 +333,13 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         descending = false
         rejected = false
         maxDrift = 0f
+        maxDepth = 0f
     }
 
     private fun resetCalibration() {
         calCount = 0
         calSum = 0.0
+        if (baseline == null) calProgress = 0f
     }
 
     private fun smooth(r: Body, ts: Long): Body {
@@ -339,6 +400,8 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
 
     companion object {
         const val HINT_FRAME = "Enquadre ombros e mãos"
+        const val HINT_NO_HANDS = "Não vejo suas mãos"
+        const val HINT_NO_SHOULDERS = "Não vejo seus ombros"
         const val HINT_STRAIGHTEN = "Fique com os braços esticados"
         const val HINT_GO_DOWN = "Desça até dobrar os cotovelos"
         const val HINT_GO_UP = "Agora suba"

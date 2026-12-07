@@ -350,6 +350,61 @@ class PushupCounterTest {
         assertEquals(3, sim.last.reps)
     }
 
+    // Feedback para a tela: por que contou ou não, profundidade e o que está sendo visto.
+
+    @Test
+    fun eventosDizemPorQueContouOuNao() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        assertEquals(1f, sim.last.calibration)
+        assertEquals(null, sim.last.event)
+
+        sim.rep()
+        assertEquals(RepEvent.COUNTED, sim.last.event)
+        val seq = sim.last.eventSeq
+
+        sim.rep(depth = 0.5f)
+        assertEquals(RepEvent.SHALLOW, sim.last.event)
+        assertEquals(seq + 1, sim.last.eventSeq)
+
+        sim.rep(downMs = 100, bottomMs = 0, upMs = 100)
+        assertEquals(RepEvent.TOO_FAST, sim.last.event)
+
+        sim.move(0f, 1f)
+        sim.gap(1000)
+        assertEquals(RepEvent.BODY_LOST, sim.last.event)
+        assertEquals(1, sim.last.reps)
+    }
+
+    @Test
+    fun profundidadeVaiDeZeroAUm() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        assertTrue(sim.last.depth < 0.05f)
+        sim.move(0f, 1f)
+        assertEquals(1f, sim.last.depth)
+        assertTrue(sim.last.elbowDeg!! < 90f)
+        sim.move(1f, 0f)
+        sim.hold(300)
+        assertTrue(sim.last.depth < 0.05f)
+    }
+
+    @Test
+    fun informaOQueEstaVendo() {
+        val sim = Sim(PushupCounter(10), elbows = false)
+        sim.hold(300)
+        assertEquals(BodySeen(shoulders = true, elbows = false, wrists = true), sim.last.seen)
+        sim.gap(600)
+        assertEquals(BodySeen.NONE, sim.last.seen)
+
+        val counter = PushupCounter(10)
+        val good = Point(100f, 100f, 0.9f)
+        val bad = Point(100f, 300f, 0.2f)
+        val s = counter.onFrame(PoseFrame(0, good, good, Point(200f, 100f, 0.9f), null, null, bad, bad))
+        assertEquals(PushupPhase.NO_BODY, s.phase)
+        assertEquals(PushupCounter.HINT_NO_HANDS, s.hint)
+    }
+
     private companion object {
         const val FRAME_MS = 33L
         const val CX = 240f
