@@ -1,0 +1,303 @@
+package br.renan.renanwake.pose
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.tan
+import kotlin.random.Random
+
+class PushupCounterTest {
+
+    /**
+     * Gera poses sintéticas a 30 fps. Geometria em pixels (imagem 480x640, y para baixo):
+     * em cima, ombros em y=300 com largura 160 e pulsos fixos em y=560 (sinal base ≈ 1,625).
+     * A profundidade d (0 = braços esticados, 1 = embaixo) desce os ombros, aproxima o corpo
+     * da câmera (ombros mais largos) e fecha o cotovelo de 175° até 75°.
+     */
+    private class Sim(
+        val counter: PushupCounter,
+        val elbows: Boolean = true,
+        val noisePx: Float = 0f,
+        seed: Int = 42,
+    ) {
+        var t = 0L
+        val rnd = Random(seed)
+        val states = mutableListOf<CounterState>()
+        val last: CounterState get() = states.last()
+
+        fun frame(
+            d: Float,
+            dx: Float = 0f,
+            dy: Float = 0f,
+            yScale: Float = 1f,
+            noseDy: Float = 0f,
+            visible: Boolean = true,
+            elbowsOverride: Boolean = elbows,
+        ) {
+            val f = if (!visible) {
+                PoseFrame(t, null, null, null, null, null, null, null)
+            } else {
+                pose(d, dx, dy, yScale, noseDy, elbowsOverride)
+            }
+            states += counter.onFrame(f)
+            t += FRAME_MS
+        }
+
+        fun hold(ms: Long, d: Float = 0f) = repeat(frames(ms)) { frame(d) }
+
+        fun gap(ms: Long) = repeat(frames(ms)) { frame(0f, visible = false) }
+
+        /** Uma flexão: desce em downMs, segura embaixo, sobe em upMs, segura em cima. */
+        fun rep(depth: Float = 1f, downMs: Long = 500, bottomMs: Long = 100, upMs: Long = 500, topMs: Long = 300) {
+            val n = frames(downMs)
+            for (i in 1..n) frame(depth * ease(i.toFloat() / n))
+            hold(bottomMs, depth)
+            val m = frames(upMs)
+            for (i in 1..m) frame(depth * (1f - ease(i.toFloat() / m)))
+            hold(topMs)
+        }
+
+        fun calibrate() = hold(2000)
+
+        private fun pose(d: Float, dx: Float, dy: Float, ys: Float, noseDy: Float, withElbows: Boolean): PoseFrame {
+            val sy = 300f + 182f * d
+            val sw = 160f + 40f * d
+            val wy = 560f
+            val angle = 175f - 100f * d
+            val ls = sy.let { CX - sw / 2 to it }
+            val rs = sy.let { CX + sw / 2 to it }
+            val lw = CX - 110f to wy
+            val rw = CX + 110f to wy
+            val le = elbow(ls, lw, angle, -1f)
+            val re = elbow(rs, rw, angle, 1f)
+            val nose = CX to sy - 70f + noseDy
+            fun p(xy: Pair<Float, Float>): Point {
+                val x = xy.first + dx + noise()
+                val y = CY + (xy.second - CY) * ys + dy + noise()
+                return Point(x, y, 0.9f)
+            }
+            return PoseFrame(
+                timestampMs = t,
+                nose = p(nose),
+                leftShoulder = p(ls),
+                rightShoulder = p(rs),
+                leftElbow = if (withElbows) p(le) else null,
+                rightElbow = if (withElbows) p(re) else null,
+                leftWrist = p(lw),
+                rightWrist = p(rw),
+            )
+        }
+
+        /** Cotovelo afastado para fora do segmento ombro-pulso de modo a formar o ângulo pedido. */
+        private fun elbow(s: Pair<Float, Float>, w: Pair<Float, Float>, angleDeg: Float, side: Float): Pair<Float, Float> {
+            val vx = w.first - s.first
+            val vy = w.second - s.second
+            val len = hypot(vx, vy)
+            var nx = -vy / len
+            var ny = vx / len
+            if (nx * side < 0) { nx = -nx; ny = -ny }
+            val h = (len / 2f) / tan(Math.toRadians(angleDeg / 2.0)).toFloat()
+            return (s.first + vx / 2 + nx * h) to (s.second + vy / 2 + ny * h)
+        }
+
+        private fun noise(): Float = if (noisePx == 0f) 0f else (gaussian() * noisePx)
+
+        private fun gaussian(): Float {
+            val u1 = rnd.nextDouble().coerceAtLeast(1e-9)
+            val u2 = rnd.nextDouble()
+            return (kotlin.math.sqrt(-2 * kotlin.math.ln(u1)) * cos(2 * PI * u2)).toFloat()
+        }
+    }
+
+    @Test
+    fun dezFlexoesValidasContamDezEConcluem() {
+        val sim = Sim(PushupCounter(10), noisePx = 2f)
+        sim.calibrate()
+        assertEquals(PushupPhase.UP, sim.last.phase)
+        repeat(10) { i ->
+            sim.rep()
+            assertEquals(i + 1, sim.last.reps)
+        }
+        assertTrue(sim.last.done)
+        assertTrue(sim.states.any { it.phase == PushupPhase.DOWN })
+        // Depois de concluir, nada mais muda.
+        repeat(3) { sim.rep() }
+        assertEquals(10, sim.last.reps)
+    }
+
+    @Test
+    fun flexoesValidasSemCotovelosVisiveisContam() {
+        val sim = Sim(PushupCounter(5), elbows = false)
+        sim.calibrate()
+        repeat(5) { sim.rep() }
+        assertEquals(5, sim.last.reps)
+        assertTrue(sim.last.done)
+    }
+
+    @Test
+    fun calibracaoExigeUmSegundoEMeioParado() {
+        val sim = Sim(PushupCounter(10))
+        sim.hold(1400)
+        assertEquals(PushupPhase.CALIBRATING, sim.last.phase)
+        assertEquals("Fique com os braços esticados", sim.last.hint)
+        sim.hold(200)
+        assertEquals(PushupPhase.UP, sim.last.phase)
+    }
+
+    @Test
+    fun flexoesRasasNaoContam() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        repeat(10) { sim.rep(depth = 0.35f) }
+        assertEquals(0, sim.last.reps)
+        assertFalse(sim.states.any { it.phase == PushupPhase.DOWN })
+    }
+
+    @Test
+    fun ruidoNaoConta() {
+        val sim = Sim(PushupCounter(10), noisePx = 8f)
+        sim.calibrate()
+        sim.hold(10_000)
+        assertEquals(0, sim.last.reps)
+    }
+
+    @Test
+    fun tremorDosOmbrosNaoConta() {
+        val sim = Sim(PushupCounter(10), noisePx = 2f)
+        sim.calibrate()
+        // Tremor de 8 Hz com amplitude grande: ombros oscilam até metade da profundidade.
+        val n = (6000 / FRAME_MS).toInt()
+        for (i in 0 until n) {
+            val d = 0.5f * (0.5f - 0.5f * cos(2 * PI * 8.0 * i * FRAME_MS / 1000.0).toFloat())
+            sim.frame(d)
+        }
+        assertEquals(0, sim.last.reps)
+    }
+
+    @Test
+    fun mexerSoACabecaNaoConta() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        val n = (8000 / FRAME_MS).toInt()
+        for (i in 0 until n) {
+            val noseDy = 200f * sin(2 * PI * 0.8 * i * FRAME_MS / 1000.0).toFloat()
+            sim.frame(0f, noseDy = noseDy)
+        }
+        assertEquals(0, sim.last.reps)
+    }
+
+    @Test
+    fun celularChacoalhandoComTranslacaoGlobalNaoConta() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        val rnd = Random(7)
+        repeat((8000 / FRAME_MS).toInt()) {
+            sim.frame(0f, dx = rnd.nextFloat() * 160f - 80f, dy = rnd.nextFloat() * 240f - 120f)
+        }
+        // Balanço lento e amplo: tudo sobe e desce junto.
+        val n = (8000 / FRAME_MS).toInt()
+        for (i in 0 until n) {
+            sim.frame(0f, dy = 200f * sin(2 * PI * 1.0 * i * FRAME_MS / 1000.0).toFloat())
+        }
+        assertEquals(0, sim.last.reps)
+    }
+
+    @Test
+    fun celularInclinandoSemCotovelosNaoConta() {
+        // Inclinação do celular achata a imagem na vertical: o sinal cai como numa flexão,
+        // mas os pulsos se movem e os ombros quase não descem.
+        val sim = Sim(PushupCounter(10), elbows = false)
+        sim.calibrate()
+        val n = (10_000 / FRAME_MS).toInt()
+        for (i in 0 until n) {
+            val s = 1f - 0.6f * (0.5f - 0.5f * cos(2 * PI * 0.7 * i * FRAME_MS / 1000.0).toFloat())
+            sim.frame(0f, yScale = s)
+        }
+        assertEquals(0, sim.last.reps)
+        assertFalse(sim.states.any { it.phase == PushupPhase.DOWN })
+    }
+
+    @Test
+    fun corpoSomeNoMeioPausaEContinua() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        repeat(4) { sim.rep() }
+        assertEquals(4, sim.last.reps)
+        sim.gap(1000)
+        assertEquals(PushupPhase.NO_BODY, sim.last.phase)
+        assertEquals("Enquadre ombros e mãos", sim.last.hint)
+        assertEquals(4, sim.last.reps)
+        sim.hold(500)
+        assertEquals(PushupPhase.UP, sim.last.phase)
+        repeat(6) { sim.rep() }
+        assertEquals(10, sim.last.reps)
+        assertTrue(sim.last.done)
+    }
+
+    @Test
+    fun corpoSomeNaDescidaNaoContaARepeticaoIncompleta() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        sim.rep()
+        // Desce, some por 1 s, volta embaixo e sobe: essa não conta.
+        repeat(15) { sim.frame(it / 15f) }
+        sim.gap(1000)
+        sim.hold(200, 1f)
+        repeat(15) { sim.frame(1f - (it + 1) / 15f) }
+        sim.hold(300)
+        assertEquals(1, sim.last.reps)
+        sim.rep()
+        assertEquals(2, sim.last.reps)
+    }
+
+    @Test
+    fun falhaDeUmQuadroNaoInterrompe() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        repeat(3) {
+            repeat(10) { i -> sim.frame(i / 10f) }
+            sim.frame(1f, visible = false)
+            sim.frame(1f, visible = false)
+            sim.hold(100, 1f)
+            repeat(15) { i -> sim.frame(1f - (i + 1) / 15f) }
+            sim.hold(300)
+        }
+        assertEquals(3, sim.last.reps)
+        assertFalse(sim.states.any { it.phase == PushupPhase.NO_BODY })
+    }
+
+    @Test
+    fun repeticoesRapidasDemaisNaoContam() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        // Ciclos completos de 270 ms: a parte abaixo de 85% nunca chega a 300 ms.
+        repeat(20) { sim.rep(downMs = 100, bottomMs = 0, upMs = 100, topMs = 70) }
+        assertEquals(0, sim.last.reps)
+        // Depois, flexões normais voltam a contar.
+        sim.hold(300)
+        sim.rep()
+        assertEquals(1, sim.last.reps)
+    }
+
+    @Test
+    fun baixaConfiancaViraSemCorpo() {
+        val counter = PushupCounter(10)
+        val p = Point(100f, 100f, 0.4f)
+        val s = counter.onFrame(PoseFrame(0, p, p, p, p, p, p, p))
+        assertEquals(PushupPhase.NO_BODY, s.phase)
+        assertEquals(0, s.reps)
+    }
+
+    private companion object {
+        const val FRAME_MS = 33L
+        const val CX = 240f
+        const val CY = 320f
+        fun frames(ms: Long) = ((ms + FRAME_MS - 1) / FRAME_MS).toInt()
+        fun ease(x: Float) = (0.5f - 0.5f * cos(PI * x).toFloat())
+    }
+}
