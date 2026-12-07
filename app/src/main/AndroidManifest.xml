@@ -37,6 +37,7 @@
             android:name=".ring.RingActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:turnScreenOn="true" />
