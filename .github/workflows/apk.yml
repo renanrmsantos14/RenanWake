@@ -12,8 +12,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Roda em PR e também na main: o cache do Gradle só é gravado na main e o PR só lê o do
+  # mesmo job; sem este job na main, todo PR novo começaria a frio (3 min 30 s).
   test:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -24,7 +25,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # PR também grava cache (padrão é só ler): cache velho deixou o run ~13 s mais lento; o custo de salvar é ~20 s fora do passo Gradle.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      # Robolectric baixa o android-all (~100 MB) para o ~/.m2 se o cache estiver frio.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Testes e build (sem assinatura de release)
         run: ./gradlew testDebugUnitTest assembleRelease -PbuildNumber=${{ github.run_number }}
       # Prints das telas (Roborazzi), para conferir a UI sem emulador.
