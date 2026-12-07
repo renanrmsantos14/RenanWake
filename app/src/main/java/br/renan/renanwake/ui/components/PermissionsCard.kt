@@ -4,14 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import br.renan.renanwake.permissions.PermissionStatus
 import br.renan.renanwake.ui.theme.Spacing
+import br.renan.renanwake.ui.theme.WakeColors
 
 /** Lista só o que falta, com o motivo em pt-BR e um botão por permissão. */
 @Composable
@@ -23,12 +22,9 @@ fun PermissionsCard(
     onOpenFullScreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
+    WakeCard(modifier = modifier.fillMaxWidth(), border = WakeColors.Yellow) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Para o alarme funcionar", style = MaterialTheme.typography.titleMedium)
+            Text("Para o alarme funcionar", style = MaterialTheme.typography.titleLarge)
             if (!status.camera) {
                 PermissionItem(
                     "Câmera: conta as flexões. O vídeo é analisado no celular e nunca é gravado nem enviado.",
@@ -64,7 +60,7 @@ fun PermissionsCard(
 @Composable
 private fun PermissionItem(reason: String, action: String, onClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(reason, style = MaterialTheme.typography.bodyMedium)
-        PrimaryButton(text = action, onClick = onClick)
+        Text(reason, style = MaterialTheme.typography.bodyMedium, color = WakeColors.Muted)
+        PrimaryButton(text = action, onClick = onClick, tone = ButtonTone.Blue)
     }
 }

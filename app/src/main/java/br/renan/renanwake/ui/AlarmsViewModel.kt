@@ -1,5 +1,9 @@
 package br.renan.renanwake.ui
 
+import br.renan.renanwake.history.HistoryStore
+import br.renan.renanwake.history.StreakUi
+import br.renan.renanwake.history.Streaks
+import java.time.LocalDate
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,6 +29,13 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     val alarms: StateFlow<List<Alarm>> =
         store.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // Reconferido quando o app volta à frente, para a sequência virar o dia junto.
+    private val today = MutableStateFlow(LocalDate.now())
+
+    val streak: StateFlow<StreakUi> = combine(HistoryStore(app).wakes, today) { wakes, day ->
+        Streaks.ui(wakes.map { it.date }.toSet(), day)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Streaks.ui(emptySet(), LocalDate.now()))
+
     private val _editor = MutableStateFlow<Editor?>(null)
     val editor: StateFlow<Editor?> = _editor.asStateFlow()
 
@@ -32,6 +44,7 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshPermissions() {
         _permissions.value = Permissions.check(getApplication())
+        today.value = LocalDate.now()
     }
 
     fun newAlarm() {

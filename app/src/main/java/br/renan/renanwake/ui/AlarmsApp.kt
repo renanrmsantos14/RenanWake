@@ -30,6 +30,7 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
     val alarms by vm.alarms.collectAsStateWithLifecycle()
     val editor by vm.editor.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
+    val streak by vm.streak.collectAsStateWithLifecycle()
 
     // Permissões mudam nos Ajustes: reconfere sempre que o app volta ao primeiro plano.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -71,6 +72,7 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
     if (current == null) {
         AlarmListScreen(
             alarms = alarms,
+            streak = streak,
             permissions = permissions,
             onAdd = vm::newAlarm,
             onOpen = vm::edit,

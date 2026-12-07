@@ -67,6 +67,13 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric (prints das telas) precisa dos recursos do app.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Roborazzi grava os prints em app/build/prints em vez de só comparar.
+            it.systemProperty("roborazzi.test.record", "true")
+            it.maxHeapSize = "2g"
+        }
     }
 
     packaging {
@@ -92,4 +99,10 @@ dependencies {
     implementation(libs.mlkit.pose.detection)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.espresso.core)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

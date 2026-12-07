@@ -10,11 +10,11 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Context.alarmDataStore by preferencesDataStore(name = "renanwake")
+internal val Context.wakeDataStore by preferencesDataStore(name = "renanwake")
 
 /** Persistência dos alarmes: uma lista em JSON dentro do DataStore. */
 class AlarmStore(context: Context) {
-    private val dataStore = context.applicationContext.alarmDataStore
+    private val dataStore = context.applicationContext.wakeDataStore
     private val key = stringPreferencesKey("alarms")
 
     val alarms: Flow<List<Alarm>> = dataStore.data.map { decode(it[key]) }

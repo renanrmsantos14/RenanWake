@@ -5,17 +5,27 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val WakeColorScheme = darkColorScheme(
-    primary = WakeColors.Primary,
-    onPrimary = WakeColors.OnPrimary,
-    secondary = WakeColors.Secondary,
+    primary = WakeColors.Green,
+    onPrimary = WakeColors.OnAccent,
+    primaryContainer = WakeColors.Green,
+    onPrimaryContainer = WakeColors.OnAccent,
+    secondary = WakeColors.Blue,
+    onSecondary = WakeColors.OnAccent,
+    tertiary = WakeColors.Orange,
+    tertiaryContainer = WakeColors.SurfaceHigh,
+    onTertiaryContainer = WakeColors.OnBackground,
     background = WakeColors.Background,
     onBackground = WakeColors.OnBackground,
     surface = WakeColors.Surface,
     onSurface = WakeColors.OnBackground,
     surfaceVariant = WakeColors.SurfaceHigh,
-    onSurfaceVariant = WakeColors.OnSurfaceVariant,
-    error = WakeColors.Error,
+    onSurfaceVariant = WakeColors.Muted,
+    surfaceContainerHighest = WakeColors.SurfaceHigh,
+    surfaceContainerHigh = WakeColors.SurfaceHigh,
+    surfaceContainer = WakeColors.SurfaceHigh,
+    error = WakeColors.Red,
     outline = WakeColors.Outline,
+    outlineVariant = WakeColors.Outline,
 )
 
 @Composable

@@ -1,6 +1,7 @@
 package br.renan.renanwake.ring
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -30,15 +31,13 @@ class RingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!RingState.active) {
+        if (!RingState.active && vm.outcome.value == null) {
             finish()
             return
         }
         showOverLockScreen()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         if (hasCameraPermission()) vm.setCameraGranted(true) else cameraPermission.launch(Manifest.permission.CAMERA)
-
         setContent {
             // Voltar não desliga: só as flexões ou a Emergência desligam.
             BackHandler {}
@@ -46,43 +45,68 @@ class RingActivity : ComponentActivity() {
             val pose by vm.pose.collectAsStateWithLifecycle()
             val cameraGranted by vm.cameraGranted.collectAsStateWithLifecycle()
             val cameraError by vm.cameraError.collectAsStateWithLifecycle()
-            val emergencyAvailable by vm.emergencyAvailable.collectAsStateWithLifecycle()
+            val emergencyInSeconds by vm.emergencyInSeconds.collectAsStateWithLifecycle()
             val emergencyOpen by vm.emergencyOpen.collectAsStateWithLifecycle()
             val problem by vm.problem.collectAsStateWithLifecycle()
             val answerWrong by vm.answerWrong.collectAsStateWithLifecycle()
-            val finished by vm.finished.collectAsStateWithLifecycle()
-
-            LaunchedEffect(finished) {
-                if (finished) {
-                    AlarmService.stop(applicationContext)
-                    finish()
+            val outcome by vm.outcome.collectAsStateWithLifecycle()
+            val done by vm.done.collectAsStateWithLifecycle()
+            LaunchedEffect(outcome) {
+                when (outcome) {
+                    null -> Unit
+                    RingOutcome.PUSHUPS -> {
+                        // O som para já; a tela fica para mostrar a sequência e pode apagar sozinha.
+                        AlarmService.stop(applicationContext)
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    RingOutcome.EMERGENCY -> {
+                        AlarmService.stop(applicationContext)
+                        finish()
+                    }
+                    RingOutcome.STOPPED_ELSEWHERE -> finish()
                 }
             }
-
             RenanWakeTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    RingScreen(
-                        counter = counter,
-                        pose = pose,
-                        cameraGranted = cameraGranted,
-                        cameraError = cameraError,
-                        emergencyAvailable = emergencyAvailable,
-                        onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
-                        onOpenEmergency = vm::openEmergency,
-                        camera = { modifier ->
-                            CameraPreview(analyzer = analyzer, onError = vm::onCameraError, modifier = modifier)
-                        },
-                    )
-                    if (emergencyOpen) {
-                        EmergencyDialog(
-                            problem = problem,
-                            wrong = answerWrong,
-                            onSubmit = vm::submitAnswer,
-                            onDismiss = vm::closeEmergency,
+                    val doneUi = done
+                    if (doneUi != null) {
+                        DoneScreen(done = doneUi, onContinue = ::finish)
+                    } else {
+                        RingScreen(
+                            counter = counter,
+                            pose = pose,
+                            cameraGranted = cameraGranted,
+                            cameraError = cameraError,
+                            emergencyInSeconds = emergencyInSeconds,
+                            onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
+                            onOpenEmergency = vm::openEmergency,
+                            camera = { modifier ->
+                                // Com o alarme já desligado a câmera sai, mesmo antes de a sequência carregar.
+                                if (outcome == null) {
+                                    CameraPreview(analyzer = analyzer, onError = vm::onCameraError, modifier = modifier)
+                                }
+                            },
                         )
+                        if (emergencyOpen) {
+                            EmergencyDialog(
+                                problem = problem,
+                                wrong = answerWrong,
+                                onSubmit = vm::submitAnswer,
+                                onDismiss = vm::closeEmergency,
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // Outro alarme tocou com a tela "Concluído" ainda aberta: recomeça do zero, com contador novo.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (vm.outcome.value != null && RingState.active) {
+            finish()
+            startActivity(intent)
         }
     }
 
@@ -108,6 +132,8 @@ class RingActivity : ComponentActivity() {
 
     override fun onStop() {
         RingState.visible = false
+        // Saiu da tela "Concluído": ela não precisa esperar o toque em Continuar.
+        if (vm.outcome.value != null) finish()
         super.onStop()
     }
 
