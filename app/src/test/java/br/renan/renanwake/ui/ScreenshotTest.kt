@@ -176,7 +176,7 @@ class ScreenshotTest {
             contentAlignment = Alignment.Center,
         ) {
             EmergencyCard(
-                problem = EmergencyProblem(37, 48, 219), wrong = false, solved = 2, streakDays = 4,
+                problem = EmergencyProblem(17, 6, 28), wrong = false, solved = 2, streakDays = 4,
                 onSubmit = {}, onDismiss = {},
             )
         }

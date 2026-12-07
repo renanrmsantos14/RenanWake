@@ -5,7 +5,7 @@ Alarme para Android que só desliga depois de você fazer flexões. A câmera fr
 ## Como funciona
 1. Crie um alarme (hora, dias, som e número de flexões; o padrão é 10).
 2. Quando ele tocar, coloque o celular no chão, à frente ou ao lado, e faça as flexões.
-3. Se não puder fazer flexões, "Não posso fazer flexões" abre a Emergência: 5 contas difíceis seguidas (um erro volta à primeira). Usar a Emergência zera a sequência de dias.
+3. Se não puder fazer flexões, "Não posso fazer flexões" abre a Emergência: 5 contas de cabeça seguidas, como 17 × 6 + 28 (um erro volta à primeira). Usar a Emergência zera a sequência de dias.
 
 ## Instalar
 Baixe o APK `renanwake-v<versão>.apk` na página de [Releases](../../releases). A versão aparece no canto da lista de alarmes.
