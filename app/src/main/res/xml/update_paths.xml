@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="updates" path="updates/" />
+    <!-- Zip de diagnóstico e arquivo de backup, só enquanto são compartilhados. -->
+    <cache-path name="share" path="share/" />
 </paths>

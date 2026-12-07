@@ -1,13 +1,13 @@
 # Configurações, comandos na tela de flexões e diagnóstico
 
 - Nível: 2 (várias telas, pedido amplo, não cabe numa sessão)
-- Etapa: 4 de 7 Go
-- Próximo passo: responder o card do Go · com você
+- Etapa: 5 de 7 Construir
+- Próximo passo: tarefas 2 a 7 em dois subagentes Sonnet (telas de configuração; tela do alarme e serviço) · sozinho
 - Branch e PR: feat/configuracoes-e-diagnostico · ainda não
 - Protótipo: sem protótipo (tela de lista padrão, com os componentes que já existem; prints saem do CI)
-- Go: pendente
+- Go: 07/12/2026 19:11 por Renan (clique no card)
 - PROD: ainda não
-- Atualizado: 07/12/2026 19:15
+- Atualizado: 07/12/2026 19:25
 
 ## Decisões
 | Data | Decisão | Por quê | Quem decidiu |
@@ -22,7 +22,7 @@
 ## Tarefas e provas
 | # | Tarefa | Depende de | Cenário (ação → resultado) | Prova | Nível | Resultado |
 |---|---|---|---|---|---|---|
-| 1 | `settings/Settings.kt` + `SettingsStore` (DataStore) e rigor → `PushupCounter.Config` | — | cenário 2 | teste unitário puro (local e CI) | 4 | não provado |
+| 1 | `settings/Settings.kt` + `SettingsStore` (DataStore) e rigor → `PushupCounter.Config` | — | cenário 2 | `rigorFacilContaDescidaMaisRasaQueONormalRecusa`, `rigorRigidoRecusaDescidaQueONormalConta`, `DiagnosticCsvTest`: OK (29 tests) local | 4 | passou |
 | 2 | Tela de Configurações + engrenagem na lista | 1 | cenário 1 | print do CI | 4 | não provado |
 | 3 | Comandos ESPERE / DESÇA / SUBA AGORA, bipe e voz | 1 | cenário 3 | prints do CI; som no celular | 4 | não provado |
 | 4 | Emergência: desligar e número de contas | 1 | cenário 4 | teste unitário + print | 4 | não provado |
