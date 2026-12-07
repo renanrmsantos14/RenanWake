@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -20,14 +21,20 @@ class PushupCounterTest {
      * em cima, ombros em y=300 com largura 160 e pulsos fixos em y=560 (sinal base ≈ 1,625).
      * A profundidade d (0 = braços esticados, 1 = embaixo) desce os ombros, aproxima o corpo
      * da câmera (ombros mais largos) e fecha o cotovelo de 175° até 75°.
+     * [tucked] = cotovelo junto do corpo: o braço aponta para a câmera e em 2D só fecha até 130°.
+     * [side] = celular ao lado: ombros sobrepostos, braço de trás encoberto, braço de comprimento fixo.
      */
     private class Sim(
         val counter: PushupCounter,
         val elbows: Boolean = true,
         val noisePx: Float = 0f,
         seed: Int = 42,
+        val tucked: Boolean = false,
+        val side: Boolean = false,
     ) {
         var t = 0L
+        /** O corpo encobre a mão esquerda (confiança baixa). */
+        var hiddenHand = false
         val rnd = Random(seed)
         val states = mutableListOf<CounterState>()
         val last: CounterState get() = states.last()
@@ -83,29 +90,34 @@ class PushupCounterTest {
 
         private fun pose(d: Float, dx: Float, dy: Float, ys: Float, noseDy: Float, withElbows: Boolean): PoseFrame {
             val sy = 300f + 182f * d
-            val sw = 160f + 40f * d
+            val sw = if (side) 16f else 160f + 40f * d
             val wy = 560f
-            val angle = 175f - 100f * d
+            val angle = when {
+                side -> Math.toDegrees(2.0 * asin(((wy - sy) / SIDE_ARM_PX).toDouble())).toFloat().coerceAtMost(175f)
+                tucked -> 175f - 45f * d
+                else -> 175f - 100f * d
+            }
             val ls = CX - sw / 2 to sy
             val rs = CX + sw / 2 to sy
-            val lw = CX - 110f to wy
-            val rw = CX + 110f to wy
+            val lw = CX - (if (side) 8f else 110f) to wy
+            val rw = CX + (if (side) 8f else 110f) to wy
             val le = elbow(ls, lw, angle, -1f)
             val re = elbow(rs, rw, angle, 1f)
             val nose = CX to sy - 70f + noseDy
-            fun p(xy: Pair<Float, Float>): Point {
+            fun p(xy: Pair<Float, Float>, confidence: Float = 0.9f): Point {
                 val x = xy.first + dx + noise()
                 val y = CY + (xy.second - CY) * ys + dy + noise()
-                return Point(x, y, 0.9f)
+                return Point(x, y, confidence)
             }
+            val leftArm = if (side || hiddenHand) 0.2f else 0.9f
             return PoseFrame(
                 timestampMs = t,
                 nose = p(nose),
                 leftShoulder = p(ls),
                 rightShoulder = p(rs),
-                leftElbow = if (withElbows) p(le) else null,
+                leftElbow = if (withElbows) p(le, leftArm) else null,
                 rightElbow = if (withElbows) p(re) else null,
-                leftWrist = p(lw),
+                leftWrist = p(lw, leftArm),
                 rightWrist = p(rw),
             )
         }
@@ -392,6 +404,48 @@ class PushupCounterTest {
     }
 
     @Test
+    fun cotoveloJuntoDoCorpoConta() {
+        val sim = Sim(PushupCounter(5), tucked = true)
+        sim.calibrate()
+        repeat(5) { sim.rep() }
+        assertEquals(5, sim.last.reps)
+        assertTrue(sim.last.done)
+    }
+
+    @Test
+    fun meiaFlexaoComCotoveloJuntoDoCorpoNaoConta() {
+        val sim = Sim(PushupCounter(5), tucked = true)
+        sim.calibrate()
+        repeat(4) { sim.rep(depth = 0.6f) }
+        assertEquals(0, sim.last.reps)
+        assertEquals(RepEvent.SHALLOW, sim.last.event)
+    }
+
+    @Test
+    fun flexaoDeLadoConta() {
+        val sim = Sim(PushupCounter(5), side = true)
+        sim.calibrate()
+        assertEquals(PushupPhase.UP, sim.last.phase)
+        repeat(3) { sim.rep() }
+        repeat(2) { sim.rep(depth = 0.5f) }
+        assertEquals(3, sim.last.reps)
+    }
+
+    @Test
+    fun maoEncobertaNoFundoAindaConta() {
+        val sim = Sim(PushupCounter(5))
+        sim.calibrate()
+        sim.move(0f, 1f)
+        sim.hiddenHand = true
+        sim.hold(600, 1f)
+        sim.hiddenHand = false
+        sim.move(1f, 0f)
+        sim.hold(300)
+        assertEquals(1, sim.last.reps)
+        assertEquals(RepEvent.COUNTED, sim.last.event)
+    }
+
+    @Test
     fun informaOQueEstaVendo() {
         val sim = Sim(PushupCounter(10), elbows = false)
         sim.hold(300)
@@ -411,6 +465,7 @@ class PushupCounterTest {
         const val FRAME_MS = 33L
         const val CX = 240f
         const val CY = 320f
+        const val SIDE_ARM_PX = 262f
         fun frames(ms: Long) = ((ms + FRAME_MS - 1) / FRAME_MS).toInt()
         fun ease(x: Float) = (0.5f - 0.5f * cos(PI * x).toFloat())
     }
