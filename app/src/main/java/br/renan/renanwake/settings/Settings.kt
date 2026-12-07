@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 /** Preferências do app. Os valores padrão são o comportamento de antes de existir a tela de Configurações. */
 data class Settings(
     val rigor: Rigor = Rigor.NORMAL,
-    /** Bipe a cada flexão contada. */
+    /** Bipes de etapa: corpo identificado, desceu o suficiente, flexão contada. */
     val beep: Boolean = true,
     /** Voz do sistema diz os comandos (Desça, Suba) e a contagem. */
     val voice: Boolean = false,
