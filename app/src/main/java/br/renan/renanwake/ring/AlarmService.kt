@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import br.renan.renanwake.R
 import br.renan.renanwake.alarm.Alarm
 import br.renan.renanwake.alarm.AlarmScheduler
+import br.renan.renanwake.alarm.DEFAULT_PUSHUPS
 
 /**
  * Serviço em primeiro plano que mantém o som em loop e a notificação de tela cheia.
@@ -59,7 +60,7 @@ class AlarmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!running) {
             val alarmId = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
-            val pushups = intent?.getIntExtra(EXTRA_PUSHUPS, 10) ?: 10
+            val pushups = intent?.getIntExtra(EXTRA_PUSHUPS, DEFAULT_PUSHUPS) ?: DEFAULT_PUSHUPS
             RingState.begin(alarmId, pushups)
             createChannel()
             ServiceCompat.startForeground(

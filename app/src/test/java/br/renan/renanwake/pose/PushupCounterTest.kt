@@ -7,7 +7,9 @@ import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 import kotlin.random.Random
 
@@ -84,8 +86,8 @@ class PushupCounterTest {
             val sw = 160f + 40f * d
             val wy = 560f
             val angle = 175f - 100f * d
-            val ls = sy.let { CX - sw / 2 to it }
-            val rs = sy.let { CX + sw / 2 to it }
+            val ls = CX - sw / 2 to sy
+            val rs = CX + sw / 2 to sy
             val lw = CX - 110f to wy
             val rw = CX + 110f to wy
             val le = elbow(ls, lw, angle, -1f)
@@ -125,7 +127,7 @@ class PushupCounterTest {
         private fun gaussian(): Float {
             val u1 = rnd.nextDouble().coerceAtLeast(1e-9)
             val u2 = rnd.nextDouble()
-            return (kotlin.math.sqrt(-2 * kotlin.math.ln(u1)) * cos(2 * PI * u2)).toFloat()
+            return (sqrt(-2 * ln(u1)) * cos(2 * PI * u2)).toFloat()
         }
     }
 

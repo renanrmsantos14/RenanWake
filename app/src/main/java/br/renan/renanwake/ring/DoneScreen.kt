@@ -34,30 +34,28 @@ fun DoneScreen(done: DoneUi, onContinue: () -> Unit) {
     ) {
         // Centralizado quando cabe; rola quando a fonte do sistema é grande.
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Flame(Modifier.size(132.dp))
-            Text("${done.streak.days}", style = MaterialTheme.typography.displayLarge, color = WakeColors.Orange)
-            Text(
-                if (done.streak.days == 1) "dia seguido!" else "dias seguidos!",
-                style = MaterialTheme.typography.headlineMedium,
-                color = WakeColors.Orange,
-            )
-            Text(
-                "${done.pushups} flexões feitas. Alarme desligado.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = WakeColors.Muted,
-                textAlign = TextAlign.Center,
-            )
-            Box(Modifier.padding(top = Spacing.md)) {
-                WakeCard(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Flame(Modifier.size(132.dp))
+                Text("${done.streak.days}", style = MaterialTheme.typography.displayLarge, color = WakeColors.Orange)
+                Text(
+                    if (done.streak.days == 1) "dia seguido!" else "dias seguidos!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = WakeColors.Orange,
+                )
+                Text(
+                    "${done.pushups} flexões feitas. Alarme desligado.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = WakeColors.Muted,
+                    textAlign = TextAlign.Center,
+                )
+                WakeCard(Modifier.padding(top = Spacing.md).fillMaxWidth()) {
                     WeekRow(done.streak.week, Modifier.padding(Spacing.md))
                 }
             }
-        }
         }
         PrimaryButton(text = "Continuar", onClick = onContinue)
     }

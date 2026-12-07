@@ -1,5 +1,6 @@
 package br.renan.renanwake.alarm
 
+import java.time.LocalTime
 import java.time.ZonedDateTime
 
 const val DEFAULT_PUSHUPS = 10
@@ -41,7 +42,7 @@ fun nextTrigger(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? {
         val date = today.plusDays(offset)
         val allowed = alarm.days.isEmpty() || date.dayOfWeek.value in alarm.days
         if (!allowed) continue
-        val candidate = ZonedDateTime.of(date, java.time.LocalTime.of(alarm.hour, alarm.minute), now.zone)
+        val candidate = ZonedDateTime.of(date, LocalTime.of(alarm.hour, alarm.minute), now.zone)
         if (candidate.isAfter(now)) return candidate
     }
     return null

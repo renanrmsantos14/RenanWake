@@ -1,13 +1,13 @@
 # RenanWake MVP
 
 - Nível: 2 (app novo, várias telas, câmera e agendamento)
-- Etapa: 6 de 7 Revisar
-- Próximo passo: revisão, prints no PR e merge · sozinho (Renan autorizou seguir sem consulta em 07/12/2026)
+- Etapa: 7 de 7 Entregar
+- Próximo passo: instalar o APK do Release no Poco X5 Pro e fazer as flexões de verdade · você
 - Branch e PR: feat/renanwake-mvp · https://github.com/renanrmsantos14/RenanWake/pull/1
 - Protótipo: "Duolingo escuro" (paleta verde #58CC02, laranja #FF9600, azul #1CB0F6 sobre #131F24, botões 3D, Nunito)
 - Go: 07/12/2026 14:58 por Renan (card "Kotlin + ML Kit (Recomendado)", que era o Go com o plano atual)
 - PROD: não se aplica (APK no GitHub Releases)
-- Atualizado: 07/12/2026 16:10
+- Atualizado: 07/12/2026 17:00
 
 ## Decisões
 | Data | Decisão | Por quê | Quem decidiu |
@@ -31,8 +31,8 @@
 | 3 | Alarmes: modelo, persistência, lista/edição, agendamento, boot, repetição | 1 | 1, 7, 8, 9 | teste unitário do próximo disparo + uso no Poco | Sonnet | |
 | 4 | Disparo: foreground service, som em loop, tela cheia sobre o bloqueio | 3 | 2, 3 | uso no Poco | Sonnet | |
 | 5 | Tela de flexões: CameraX + ML Kit + contador + emergência após 3 min | 2, 4 | 4, 6 | uso no Poco (você fazendo flexões) | Sonnet | |
-| 6 | UI "Duolingo escuro" + sequência de dias (histórico local) | 1–5 | 1, 4 + tela Concluído com chama | print no CI (Roborazzi) + uso no Poco | Fable | |
-| 7 | Feedback ao vivo na câmera | 2, 5 | 4, 10 | teste unitário dos eventos + print no CI + uso no Poco | Fable | |
+| 6 | UI "Duolingo escuro" + sequência de dias (histórico local) | 1–5 | 1, 4 + tela Concluído com chama | print no CI (Roborazzi) + uso no Poco | Fable | passou (CI: 10 prints em `prints/`, 7 testes da sequência); uso no Poco pendente |
+| 7 | Feedback ao vivo na câmera | 2, 5 | 4, 10 | teste unitário dos eventos + print no CI + uso no Poco | Fable | passou (CI: 20 testes do contador, 5 prints da câmera); uso no Poco pendente |
 
 ## Pendências e fora de escopo
 - Soneca, modo de lado, estatísticas além da sequência.
@@ -40,4 +40,7 @@
 - Teste com vídeos do YouTube (07/12/2026, MediaPipe BlazePose): frontal com câmera fixa `moozgJ7WwfQ` 3/3; frontal com câmera em movimento `DP8LBgo9l2Q` 0/2 (rejeitado como celular mexendo, de propósito; sem a trava, 2/2); vistas de lado e 3/4 ficam fora do escopo (largura dos ombros some, confiança < 0,5).
 
 ## Retro
--
+- Prints gerados no CI (Roborazzi) acharam 3 defeitos de tela que a leitura do código não mostrou: valeu montar antes da revisão.
+- Revisão crítica achou histórico que podia não ser gravado e tela Concluído presa; corrigidos antes do merge.
+- Push de commit com a fonte (277 KB) caiu várias vezes; resolvido com HTTP/1.1 e nova tentativa.
+- O contador só foi provado com vídeo e poses sintéticas; a prova que vale é no Poco, de manhã.

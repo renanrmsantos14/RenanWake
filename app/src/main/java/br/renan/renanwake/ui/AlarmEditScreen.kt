@@ -87,19 +87,19 @@ fun AlarmEditScreen(
                     displayLarge = MaterialTheme.typography.displayMedium,
                 ),
             ) {
-            TimePicker(
-                state = timeState,
-                colors = TimePickerDefaults.colors(
-                    clockDialColor = WakeColors.SurfaceHigh,
-                    selectorColor = WakeColors.Green,
-                    clockDialSelectedContentColor = WakeColors.OnAccent,
-                    clockDialUnselectedContentColor = WakeColors.OnBackground,
-                    timeSelectorSelectedContainerColor = WakeColors.Green,
-                    timeSelectorSelectedContentColor = WakeColors.OnAccent,
-                    timeSelectorUnselectedContainerColor = WakeColors.SurfaceHigh,
-                    timeSelectorUnselectedContentColor = WakeColors.OnBackground,
-                ),
-            )
+                TimePicker(
+                    state = timeState,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = WakeColors.SurfaceHigh,
+                        selectorColor = WakeColors.Green,
+                        clockDialSelectedContentColor = WakeColors.OnAccent,
+                        clockDialUnselectedContentColor = WakeColors.OnBackground,
+                        timeSelectorSelectedContainerColor = WakeColors.Green,
+                        timeSelectorSelectedContentColor = WakeColors.OnAccent,
+                        timeSelectorUnselectedContainerColor = WakeColors.SurfaceHigh,
+                        timeSelectorUnselectedContentColor = WakeColors.OnBackground,
+                    ),
+                )
             }
             Section("Repetir") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

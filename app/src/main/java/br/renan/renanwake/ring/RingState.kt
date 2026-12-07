@@ -1,12 +1,13 @@
 package br.renan.renanwake.ring
 
 import android.os.SystemClock
+import br.renan.renanwake.alarm.DEFAULT_PUSHUPS
 
 /** Estado do alarme tocando, compartilhado entre o serviço e a tela (mesmo processo). */
 object RingState {
     @Volatile var active = false
     @Volatile var alarmId = -1
-    @Volatile var pushups = 10
+    @Volatile var pushups = DEFAULT_PUSHUPS
     /** [SystemClock.elapsedRealtime] do início do toque. */
     @Volatile var startedAt = 0L
     /** Instância da RingActivity que está na tela agora (nula = nenhuma). */

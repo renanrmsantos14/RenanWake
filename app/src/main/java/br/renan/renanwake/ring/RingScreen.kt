@@ -58,6 +58,8 @@ private const val EVENT_VISIBLE_MS = 1800L
 private val Scrim = Color(0xD90B1418)
 private val CameraShape = RoundedCornerShape(22.dp)
 
+private fun Modifier.chip() = background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp)
+
 /** Texto do aviso de cada tentativa: o que contou e, se não contou, por quê. */
 fun RepEvent.message(): String = when (this) {
     RepEvent.COUNTED -> "+1 Contou!"
@@ -205,7 +207,7 @@ private fun SeenChips(counter: CounterState, modifier: Modifier = Modifier) {
                 "Cotovelo ${deg.toInt()}°",
                 style = MaterialTheme.typography.labelMedium,
                 color = WakeColors.OnBackground,
-                modifier = Modifier.background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+                modifier = Modifier.chip(),
             )
         }
     }
@@ -214,7 +216,7 @@ private fun SeenChips(counter: CounterState, modifier: Modifier = Modifier) {
 @Composable
 private fun SeenChip(label: String, seen: Boolean) {
     Row(
-        modifier = Modifier.background(Scrim, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = Modifier.chip(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

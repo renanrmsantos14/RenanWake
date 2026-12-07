@@ -67,7 +67,7 @@ fun CameraPreview(
                     preview,
                     analysis,
                 )
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onError("Câmera indisponível")
             }
         }, ContextCompat.getMainExecutor(context))

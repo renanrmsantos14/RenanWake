@@ -202,13 +202,8 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         resetCalibration()
         clearRep()
         armed = false
-        if (baseline == null) {
-            phase = PushupPhase.CALIBRATING
-            hint = HINT_STRAIGHTEN
-        } else {
-            phase = PushupPhase.UP
-            hint = HINT_STRAIGHTEN
-        }
+        phase = if (baseline == null) PushupPhase.CALIBRATING else PushupPhase.UP
+        hint = HINT_STRAIGHTEN
     }
 
     private fun calibrate(b: Body, signal: Float, ts: Long) {
