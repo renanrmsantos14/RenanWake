@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Silhueta para ícones temáticos do Android 13+: o sistema pinta com uma cor só. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.8"
+        android:scaleY="0.8">
+        <path
+            android:pathData="M27,46Q23,56 27,66M81,46Q85,56 81,66"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M31,37a8,8 0,1 0,16 0a8,8 0,1 0,-16 0M61,37a8,8 0,1 0,16 0a8,8 0,1 0,-16 0" />
+        <path
+            android:pathData="M36.5,56a17.5,17.5 0,1 0,35 0a17.5,17.5 0,1 0,-35 0M54,46L54,56L61,59.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
