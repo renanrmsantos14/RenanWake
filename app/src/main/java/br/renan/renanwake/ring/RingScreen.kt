@@ -293,7 +293,7 @@ private fun EventPill(event: RepEvent) {
 @Composable
 private fun StatusBar(counter: CounterState, cameraError: String?) {
     val calibrating = counter.phase == PushupPhase.CALIBRATING
-    val text = cameraError ?: counter.hint ?: "Faça as flexões de frente para a câmera"
+    val text = cameraError ?: counter.hint ?: "Faça as flexões de frente ou de lado para a câmera"
     val warning = cameraError != null || counter.phase == PushupPhase.NO_BODY
     Column(
         modifier = Modifier.fillMaxWidth().background(Scrim, RoundedCornerShape(16.dp))

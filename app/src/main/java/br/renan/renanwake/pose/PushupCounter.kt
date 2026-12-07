@@ -51,12 +51,15 @@ data class CounterState(
 )
 
 /**
- * Conta flexões com o celular apoiado no chão, à frente do usuário (câmera frontal).
+ * Conta flexões com o celular apoiado no chão, à frente ou ao lado do usuário (câmera frontal).
  *
- * Sinal = (média y dos pulsos − média y dos ombros) / largura dos ombros, sobre pontos suavizados (EMA).
+ * Sinal = (y dos pulsos − y dos ombros) / escala, sobre pontos suavizados (EMA). De frente a escala é
+ * a largura dos ombros e valem os dois braços; de lado os ombros se sobrepõem, então a escala passa a
+ * ser [Config.armScale] × comprimento do braço mais visível, e só esse braço é usado.
  * É invariante a translação, então chacoalhar o celular (todos os pontos juntos) não muda o sinal.
- * Uma repetição exige: sinal abaixo de [Config.downRatio] da base (e cotovelo < [Config.maxElbowDownDeg]
- * quando visível), pulsos quase parados, ombros descendo de fato, volta "em cima" e duração mínima
+ * Uma repetição exige: sinal abaixo de [Config.downRatio] da base com cotovelo < [Config.maxElbowDownDeg]
+ * quando visível, ou sinal abaixo de [Config.deepRatio] com qualquer cotovelo (quem desce com o cotovelo
+ * junto do corpo aponta o braço para a câmera e o ângulo em 2D quase não fecha), pulsos quase parados, ombros descendo de fato, volta "em cima" e duração mínima
  * de [Config.minRepMs]. "Em cima" com cotovelos visíveis = cotovelo ≥ [Config.minUpElbowDeg] e sinal
  * ≥ [Config.upRatioWithElbow]; sem cotovelos = sinal ≥ [Config.upRatio]. Em vídeos reais, quem para
  * com o cotovelo quase esticado fica em ~80% da base, e meia-flexão chega a 80–88% com cotovelo
@@ -80,6 +83,8 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         /** Com cotovelos visíveis: sinal mínimo (fração da base) para considerar em cima. */
         val upRatioWithElbow: Float = 0.70f,
         val maxElbowDownDeg: Float = 110f,
+        /** Sinal (fração da base) que já prova a descida sozinho, sem depender do ângulo do cotovelo. */
+        val deepRatio: Float = 0.40f,
         val minRepMs: Long = 300,
         val smoothingTauMs: Float = 60f,
         /** Deslocamento máximo dos pulsos durante a repetição, em larguras de ombro. */
@@ -88,6 +93,10 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val minShoulderShare: Float = 0.5f,
         /** Falhas de detecção até este tempo não interrompem a contagem. */
         val dropoutGraceMs: Long = 300,
+        /** Mesma tolerância, mas no fundo da flexão, onde o corpo costuma encobrir uma das mãos. */
+        val downGraceMs: Long = 800,
+        /** De lado, escala do sinal = esta fração do comprimento do braço (≈ largura dos ombros de frente). */
+        val armScale: Float = 0.5f,
         /** Profundidade mínima de uma descida para avisar "não contou" (abaixo disso é só ruído). */
         val minAttemptDepth: Float = 0.4f,
         /** Com cotovelos visíveis, só é tentativa de flexão se eles dobrarem abaixo deste ângulo. */
@@ -99,7 +108,10 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val maxShoulderJump: Float = 1.6f,
     )
 
+    /** [sw] é a escala do quadro: largura dos ombros de frente, fração do braço de lado. */
     private class Body(val wx: Float, val wy: Float, val sy: Float, val sw: Float, val angle: Float)
+
+    private class Arm(val shoulder: Point, val wrist: Point, val length: Float, val angle: Float, val confidence: Float)
 
     private class Ref(val wx: Float, val wy: Float, val sy: Float, val sw: Float, val signal: Float)
 
@@ -160,18 +172,17 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         seen = BodySeen(
             shoulders = ok(f.leftShoulder) != null && ok(f.rightShoulder) != null,
             elbows = ok(f.leftElbow) != null || ok(f.rightElbow) != null,
-            wrists = ok(f.leftWrist) != null && ok(f.rightWrist) != null,
+            wrists = ok(f.leftWrist) != null || ok(f.rightWrist) != null,
         )
         val raw = extract(f)?.takeUnless { emaInit && (it.sw > eSw * config.maxShoulderJump || it.sw * config.maxShoulderJump < eSw) }
         val last = lastSeenMs
 
         if (raw == null) {
-            val withinGrace = last != null && phase != PushupPhase.NO_BODY && ts - last <= config.dropoutGraceMs
-            if (!withinGrace) enterNoBody()
+            if (!withinGrace(ts)) enterNoBody()
             return state
         }
 
-        if (last == null || phase == PushupPhase.NO_BODY || ts - last > config.dropoutGraceMs) resume()
+        if (!withinGrace(ts)) resume()
         lastSeenMs = ts
         val b = smooth(raw, ts)
         elbowDeg = b.angle.takeUnless { it.isNaN() }
@@ -179,6 +190,12 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
 
         if (phase == PushupPhase.CALIBRATING) calibrate(b, signal, ts) else track(b, signal, ts)
         return state
+    }
+
+    private fun withinGrace(ts: Long): Boolean {
+        val last = lastSeenMs ?: return false
+        val grace = if (phase == PushupPhase.DOWN) config.downGraceMs else config.dropoutGraceMs
+        return phase != PushupPhase.NO_BODY && ts - last <= grace
     }
 
     private fun enterNoBody() {
@@ -284,7 +301,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     return
                 }
                 val elbowOk = b.angle.isNaN() || b.angle <= config.maxElbowDownDeg
-                if (signal <= downLevel && elbowOk) {
+                if ((signal <= downLevel && elbowOk) || signal <= base * config.deepRatio) {
                     val shoulderDescent = (b.sy - ref.sy) / ref.sw
                     val drop = ref.signal - signal
                     if (shoulderDescent >= config.minShoulderShare * drop) {
@@ -374,22 +391,35 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     private fun extract(f: PoseFrame): Body? {
         val ls = ok(f.leftShoulder) ?: return null
         val rs = ok(f.rightShoulder) ?: return null
-        val lw = ok(f.leftWrist) ?: return null
-        val rw = ok(f.rightWrist) ?: return null
         val sw = hypot(ls.x - rs.x, ls.y - rs.y)
-        if (sw < 1e-3f) return null
-        val angles = listOfNotNull(
-            ok(f.leftElbow)?.let { elbowAngle(ls, it, lw) },
-            ok(f.rightElbow)?.let { elbowAngle(rs, it, rw) },
-        ).filter { !it.isNaN() }
-        val angle = if (angles.isEmpty()) Float.NaN else angles.average().toFloat()
+        val left = arm(ls, f.leftElbow, f.leftWrist)
+        val right = arm(rs, f.rightElbow, f.rightWrist)
+        val best = listOfNotNull(left, right).maxByOrNull { it.confidence } ?: return null
+        val armScale = best.length * config.armScale
+        if (maxOf(sw, armScale) < 1e-3f) return null
+        if (armScale > sw) {
+            // De lado: os ombros se sobrepõem e o braço de trás fica encoberto.
+            return Body(best.wrist.x, best.wrist.y, best.shoulder.y, armScale, best.angle)
+        }
+        if (left == null || right == null) return null
+        val angles = listOf(left.angle, right.angle).filter { !it.isNaN() }
         return Body(
-            wx = (lw.x + rw.x) / 2f,
-            wy = (lw.y + rw.y) / 2f,
+            wx = (left.wrist.x + right.wrist.x) / 2f,
+            wy = (left.wrist.y + right.wrist.y) / 2f,
             sy = (ls.y + rs.y) / 2f,
             sw = sw,
-            angle = angle,
+            angle = if (angles.isEmpty()) Float.NaN else angles.average().toFloat(),
         )
+    }
+
+    /** Braço com pulso visível; sem cotovelo visível, o comprimento é a reta ombro–pulso. */
+    private fun arm(shoulder: Point, elbow: Point?, wrist: Point?): Arm? {
+        val w = ok(wrist) ?: return null
+        val e = ok(elbow)
+        val length = if (e == null) hypot(shoulder.x - w.x, shoulder.y - w.y)
+        else hypot(shoulder.x - e.x, shoulder.y - e.y) + hypot(e.x - w.x, e.y - w.y)
+        val angle = if (e == null) Float.NaN else elbowAngle(shoulder, e, w)
+        return Arm(shoulder, w, length, angle, w.confidence + (e?.confidence ?: 0f))
     }
 
     private fun elbowAngle(s: Point, e: Point, w: Point): Float {
