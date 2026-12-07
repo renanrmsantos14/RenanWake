@@ -64,6 +64,7 @@ class ScreenshotTest {
             streak = Streaks.ui(fourDays, thursday),
             permissions = allGranted,
             update = null, onUpdate = {},
+            onOpenSettings = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
@@ -76,6 +77,7 @@ class ScreenshotTest {
             streak = Streaks.ui(fourDays, thursday),
             permissions = allGranted,
             update = UpdateUi.Available("0.0.99"), onUpdate = {},
+            onOpenSettings = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
@@ -88,6 +90,7 @@ class ScreenshotTest {
             streak = Streaks.ui(emptySet(), thursday),
             permissions = allGranted.copy(camera = false, fullScreen = false),
             update = null, onUpdate = {},
+            onOpenSettings = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
@@ -140,6 +143,7 @@ class ScreenshotTest {
             cameraError = null,
             onRequestCamera = {},
             onOpenEmergency = {},
+            emergencyEnabled = true,
             camera = { modifier ->
                 Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF3A4A52), Color(0xFF1B262B)))))
             },
@@ -175,6 +179,13 @@ class ScreenshotTest {
     )
 
     @Test
+    fun flexoesSubaAgora() = ring(
+        "flexoes-6-suba-agora",
+        state(4, PushupPhase.DOWN, null, depth = 1f, elbowDeg = 84f),
+        pose(elbowOut = 55f, drop = 95f),
+    )
+
+    @Test
     fun flexoesSemMaos() = ring(
         "flexoes-5-sem-maos",
         state(
@@ -191,7 +202,7 @@ class ScreenshotTest {
             contentAlignment = Alignment.Center,
         ) {
             EmergencyCard(
-                problem = EmergencyProblem(17, 6, 28), wrong = false, solved = 2, streakDays = 4,
+                problem = EmergencyProblem(17, 6, 28), wrong = false, solved = 2, total = 5, streakDays = 4,
                 onSubmit = {}, onDismiss = {},
             )
         }

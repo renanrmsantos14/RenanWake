@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import br.renan.renanwake.pose.CounterState
 import br.renan.renanwake.pose.PushupPhase
@@ -82,6 +83,7 @@ fun RingScreen(
     cameraError: String?,
     onRequestCamera: () -> Unit,
     onOpenEmergency: () -> Unit,
+    emergencyEnabled: Boolean,
     camera: @Composable (Modifier) -> Unit,
 ) {
     // Aviso da última tentativa: aparece a cada novo evento e some sozinho.
@@ -126,8 +128,9 @@ fun RingScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    shownEvent?.let { EventPill(it) }
-                    StatusBar(counter, cameraError)
+                    // "+1 Contou!" aparece à parte; o motivo de não contar toma o lugar do comando por ~2 s.
+                    if (shownEvent == RepEvent.COUNTED) EventPill(RepEvent.COUNTED)
+                    StatusBar(counter, cameraError, notice = shownEvent?.takeIf { it != RepEvent.COUNTED })
                 }
             } else {
                 Column(
@@ -151,8 +154,10 @@ fun RingScreen(
                 }
             }
         }
-        TextButton(onClick = onOpenEmergency) {
-            Text("NÃO POSSO FAZER FLEXÕES", style = MaterialTheme.typography.labelLarge, color = WakeColors.Faint)
+        if (emergencyEnabled) {
+            TextButton(onClick = onOpenEmergency) {
+                Text("NÃO POSSO FAZER FLEXÕES", style = MaterialTheme.typography.labelLarge, color = WakeColors.Faint)
+            }
         }
     }
 }
@@ -282,12 +287,40 @@ private fun EventPill(event: RepEvent) {
     )
 }
 
-/** Instrução do momento: calibração com progresso, "desça", "suba" ou o que falta enquadrar. */
+private fun CommandTone.color(): Color = when (this) {
+    CommandTone.WAIT -> WakeColors.Yellow
+    CommandTone.DOWN -> WakeColors.Blue
+    CommandTone.UP -> WakeColors.Green
+}
+
+/**
+ * Comando do momento, grande para ler a 1,5 m: ESPERE, DESÇA, DESÇA MAIS ou SUBA AGORA. Durante a
+ * calibração mostra a barra de progresso; [notice] (tentativa que não contou) toma o lugar do comando.
+ */
 @Composable
-private fun StatusBar(counter: CounterState, cameraError: String?) {
+private fun StatusBar(counter: CounterState, cameraError: String?, notice: RepEvent?) {
     val calibrating = counter.phase == PushupPhase.CALIBRATING
-    val text = cameraError ?: counter.hint ?: "Faça as flexões de frente ou de lado para a câmera"
-    val warning = cameraError != null || counter.phase == PushupPhase.NO_BODY
+    val cmd = command(counter)
+    val title: String
+    val detail: String?
+    val color: Color
+    when {
+        cameraError != null -> {
+            title = "CÂMERA"
+            detail = cameraError
+            color = WakeColors.Red
+        }
+        notice != null -> {
+            title = "NÃO CONTOU"
+            detail = notice.message().removePrefix("Não contou: ").replaceFirstChar { it.uppercase() }
+            color = WakeColors.Red
+        }
+        else -> {
+            title = cmd.title
+            detail = cmd.detail
+            color = cmd.tone.color()
+        }
+    }
     Column(
         modifier = Modifier.fillMaxWidth().background(Scrim, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -295,23 +328,23 @@ private fun StatusBar(counter: CounterState, cameraError: String?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            when {
-                cameraError != null -> "CÂMERA"
-                calibrating -> "CALIBRANDO ${(counter.calibration * 100).toInt()}%"
-                counter.phase == PushupPhase.NO_BODY -> "NÃO VEJO VOCÊ"
-                counter.phase == PushupPhase.DOWN -> "EMBAIXO"
-                else -> "EM CIMA"
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = if (warning) WakeColors.Red else WakeColors.Yellow,
-        )
-        Text(
-            text,
-            style = MaterialTheme.typography.titleLarge,
-            color = WakeColors.OnBackground,
+            title,
+            // 34sp: "SUBA AGORA" e "DESÇA MAIS" cabem numa linha em tela de 360dp.
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 38.sp),
+            color = color,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
         )
-        if (calibrating) {
+        if (detail != null) {
+            Text(
+                detail,
+                style = MaterialTheme.typography.titleLarge,
+                color = WakeColors.OnBackground,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (calibrating && cameraError == null && notice == null) {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(WakeColors.SurfaceHigh)) {
                 Box(
                     Modifier.fillMaxHeight().fillMaxWidth(counter.calibration.coerceIn(0f, 1f)).clip(CircleShape)
@@ -327,11 +360,12 @@ fun EmergencyDialog(
     problem: EmergencyProblem,
     wrong: Boolean,
     solved: Int,
+    total: Int,
     streakDays: Int,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) { EmergencyCard(problem, wrong, solved, streakDays, onSubmit, onDismiss) }
+    Dialog(onDismissRequest = onDismiss) { EmergencyCard(problem, wrong, solved, total, streakDays, onSubmit, onDismiss) }
 }
 
 /** Conteúdo do diálogo de Emergência, separado para aparecer nos prints. */
@@ -340,11 +374,11 @@ fun EmergencyCard(
     problem: EmergencyProblem,
     wrong: Boolean,
     solved: Int,
+    total: Int,
     streakDays: Int,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val total = RingViewModel.EMERGENCY_PROBLEMS
     var answer by remember(problem) { mutableStateOf("") }
     WakeCard(Modifier.fillMaxWidth()) {
         Column(

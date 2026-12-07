@@ -7,6 +7,9 @@ Alarme para Android que só desliga depois de você fazer flexões. A câmera fr
 2. Quando ele tocar, coloque o celular no chão, à frente ou ao lado, e faça as flexões.
 3. Se não puder fazer flexões, "Não posso fazer flexões" abre a Emergência: 5 contas de cabeça seguidas, como 17 × 6 + 28 (um erro volta à primeira). Usar a Emergência zera a sequência de dias.
 
+## Configurações
+A engrenagem na lista de alarmes abre as configurações: rigor da contagem (Fácil, Normal, Rígido), bipe e voz dos comandos, volume crescente, vibração, saída de emergência (liga/desliga e número de contas), flexões padrão, backup e diagnóstico. O diagnóstico, desligado por padrão, grava só os números das poses de cada alarme (sem imagem) e só sai do celular se você compartilhar.
+
 ## Instalar
 Baixe o APK `renanwake-v<versão>.apk` na página de [Releases](../../releases). A versão aparece no canto da lista de alarmes.
 

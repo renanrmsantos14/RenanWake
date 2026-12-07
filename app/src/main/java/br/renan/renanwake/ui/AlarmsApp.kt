@@ -12,7 +12,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import android.widget.Toast
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.IntentCompat
@@ -32,6 +39,11 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val diagnosticsCount by vm.diagnosticsCount.collectAsStateWithLifecycle()
+    val updateMessage by vm.updateMessage.collectAsStateWithLifecycle()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // Permissões mudam nos Ajustes: reconfere sempre que o app volta ao primeiro plano.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -69,14 +81,45 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
         }
     }
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = vm.importBackup(uri)
+                Toast.makeText(
+                    context,
+                    if (ok) "Backup restaurado" else "Arquivo de backup inválido",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
     val current = editor
-    if (current == null) {
+    if (current == null && showSettings) {
+        LaunchedEffect(Unit) { vm.refreshDiagnosticsCount() }
+        BackHandler { showSettings = false }
+        SettingsScreen(
+            settings = settings,
+            diagnosticsCount = diagnosticsCount,
+            updateMessage = updateMessage,
+            onChange = vm::updateSettings,
+            onShareDiagnostics = {
+                scope.launch { vm.shareDiagnostics()?.let(context::startActivity) }
+            },
+            onClearDiagnostics = vm::clearDiagnostics,
+            onExportBackup = { scope.launch { context.startActivity(vm.exportBackup()) } },
+            onImportBackup = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+            onCheckUpdate = vm::checkUpdateNow,
+            onBack = { showSettings = false },
+        )
+    } else if (current == null) {
         AlarmListScreen(
             alarms = alarms,
             streak = streak,
             permissions = permissions,
             update = update,
             onUpdate = vm::installUpdate,
+            onOpenSettings = { showSettings = true },
             onAdd = vm::newAlarm,
             onOpen = vm::edit,
             onToggle = vm::setEnabled,

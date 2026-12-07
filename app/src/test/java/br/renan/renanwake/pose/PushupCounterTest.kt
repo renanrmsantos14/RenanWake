@@ -422,6 +422,32 @@ class PushupCounterTest {
     }
 
     @Test
+    fun rigorFacilContaDescidaMaisRasaQueONormalRecusa() {
+        val normal = Sim(PushupCounter(5, Rigor.NORMAL.counterConfig()))
+        normal.calibrate()
+        repeat(3) { normal.rep(depth = EASY_DEPTH) }
+        assertEquals(0, normal.last.reps)
+
+        val easy = Sim(PushupCounter(5, Rigor.EASY.counterConfig()))
+        easy.calibrate()
+        repeat(3) { easy.rep(depth = EASY_DEPTH) }
+        assertEquals(3, easy.last.reps)
+    }
+
+    @Test
+    fun rigorRigidoRecusaDescidaQueONormalConta() {
+        val normal = Sim(PushupCounter(5))
+        normal.calibrate()
+        repeat(3) { normal.rep(depth = STRICT_DEPTH) }
+        assertEquals(3, normal.last.reps)
+
+        val strict = Sim(PushupCounter(5, Rigor.STRICT.counterConfig()))
+        strict.calibrate()
+        repeat(3) { strict.rep(depth = STRICT_DEPTH) }
+        assertEquals(0, strict.last.reps)
+    }
+
+    @Test
     fun flexaoDeLadoConta() {
         val sim = Sim(PushupCounter(5), side = true)
         sim.calibrate()
@@ -463,6 +489,10 @@ class PushupCounterTest {
 
     private companion object {
         const val FRAME_MS = 33L
+        /** Descida que só o rigor Fácil aceita (cotovelo em ~115°). */
+        const val EASY_DEPTH = 0.6f
+        /** Descida que o Normal aceita e o Rígido recusa (cotovelo em ~105°). */
+        const val STRICT_DEPTH = 0.7f
         const val CX = 240f
         const val CY = 320f
         const val SIDE_ARM_PX = 262f
