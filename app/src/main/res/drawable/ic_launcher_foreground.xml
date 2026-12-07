@@ -1,16 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Despertador tocando. Desenhado em 108x108 e reduzido para caber na área segura (círculo de 66dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#7DD3A8"
-        android:pathData="M54,30m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <path
-        android:fillColor="#7DD3A8"
-        android:pathData="M30,66L78,66L78,74L30,74Z" />
-    <path
-        android:fillColor="#7DD3A8"
-        android:pathData="M50,42L58,42L58,66L50,66Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.8"
+        android:scaleY="0.8">
+        <!-- Ondas de vibração -->
+        <path
+            android:pathData="M27,46Q23,56 27,66M20,42Q14,56 20,70M81,46Q85,56 81,66M88,42Q94,56 88,70"
+            android:strokeColor="#3E8F01"
+            android:strokeWidth="4"
+            android:strokeLineCap="round" />
+        <!-- Sinos -->
+        <path
+            android:fillColor="#F1F7FB"
+            android:pathData="M31,37a8,8 0,1 0,16 0a8,8 0,1 0,-16 0M61,37a8,8 0,1 0,16 0a8,8 0,1 0,-16 0" />
+        <!-- Sombra e corpo -->
+        <path
+            android:fillColor="#3E8F01"
+            android:pathData="M33,59a21,21 0,1 0,42 0a21,21 0,1 0,-42 0" />
+        <path
+            android:fillColor="#F1F7FB"
+            android:pathData="M33,56a21,21 0,1 0,42 0a21,21 0,1 0,-42 0" />
+        <!-- Ponteiros -->
+        <path
+            android:pathData="M54,45L54,56L62,60"
+            android:strokeColor="#131F24"
+            android:strokeWidth="4.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>
