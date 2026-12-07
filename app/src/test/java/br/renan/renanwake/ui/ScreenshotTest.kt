@@ -117,13 +117,12 @@ class ScreenshotTest {
         seen = seen, calibration = calibration, event = event, eventSeq = if (event == null) 0 else 1,
     )
 
-    private fun ring(name: String, counter: CounterState, pose: PoseUi?, emergencyInSeconds: Int = 134) = shot(name) {
+    private fun ring(name: String, counter: CounterState, pose: PoseUi?) = shot(name) {
         RingScreen(
             counter = counter,
             pose = pose,
             cameraGranted = true,
             cameraError = null,
-            emergencyInSeconds = emergencyInSeconds,
             onRequestCamera = {},
             onOpenEmergency = {},
             camera = { modifier ->
@@ -168,7 +167,6 @@ class ScreenshotTest {
             seen = BodySeen(shoulders = true, elbows = true, wrists = false),
         ),
         pose(elbowOut = 0f, drop = 0f, hands = false),
-        emergencyInSeconds = 0,
     )
 
     @Test
@@ -177,7 +175,10 @@ class ScreenshotTest {
             Modifier.fillMaxSize().background(WakeColors.BackgroundDeep).padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            EmergencyCard(problem = EmergencyProblem(37, 48, 219), wrong = true, onSubmit = {}, onDismiss = {})
+            EmergencyCard(
+                problem = EmergencyProblem(37, 48, 219), wrong = false, solved = 2, streakDays = 4,
+                onSubmit = {}, onDismiss = {},
+            )
         }
     }
 

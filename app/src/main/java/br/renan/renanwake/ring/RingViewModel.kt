@@ -14,8 +14,11 @@ import br.renan.renanwake.pose.PushupPhase
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -47,10 +50,6 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     private val _cameraError = MutableStateFlow<String?>(null)
     val cameraError: StateFlow<String?> = _cameraError.asStateFlow()
 
-    /** Segundos até a Emergência liberar; 0 = liberada. */
-    private val _emergencyInSeconds = MutableStateFlow(secondsToEmergency())
-    val emergencyInSeconds: StateFlow<Int> = _emergencyInSeconds.asStateFlow()
-
     private val _emergencyOpen = MutableStateFlow(false)
     val emergencyOpen: StateFlow<Boolean> = _emergencyOpen.asStateFlow()
 
@@ -59,6 +58,15 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _answerWrong = MutableStateFlow(false)
     val answerWrong: StateFlow<Boolean> = _answerWrong.asStateFlow()
+
+    /** Contas certas em sequência na Emergência; um erro volta a zero. */
+    private val _solved = MutableStateFlow(0)
+    val solved: StateFlow<Int> = _solved.asStateFlow()
+
+    /** Sequência que a Emergência vai zerar, para o aviso do diálogo. */
+    val streakDays: StateFlow<Int> = history.wakes
+        .map { Streaks.ui(it, LocalDate.now()).days }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     private val _outcome = MutableStateFlow<RingOutcome?>(null)
     val outcome: StateFlow<RingOutcome?> = _outcome.asStateFlow()
@@ -70,7 +78,6 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             while (_outcome.value == null) {
                 if (!RingState.active) _outcome.value = RingOutcome.STOPPED_ELSEWHERE
-                _emergencyInSeconds.value = secondsToEmergency()
                 delay(1000)
             }
         }
@@ -96,18 +103,21 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         _outcome.value = RingOutcome.PUSHUPS
         viewModelScope.launch {
             val today = LocalDate.now()
-            val time = LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
-            // A gravação termina mesmo se a tela fechar no meio; se falhar, a tela Concluído aparece igual.
-            val days = withContext(NonCancellable) {
-                runCatching { history.add(Wake(today, time, target)) }.getOrNull()
-            }?.map { it.date }?.toSet() ?: setOf(today)
-            _done.value = DoneUi(target, Streaks.ui(days, today))
+            // Se a gravação falhar, a tela Concluído aparece igual.
+            val wakes = record(target) ?: listOf(Wake(today, "", target))
+            _done.value = DoneUi(target, Streaks.ui(wakes, today))
         }
     }
 
+    /** Grava o desligamento; termina mesmo se a tela fechar no meio. */
+    private suspend fun record(pushups: Int): List<Wake>? = withContext(NonCancellable) {
+        val time = LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
+        runCatching { history.add(Wake(LocalDate.now(), time, pushups)) }.getOrNull()
+    }
+
     fun openEmergency() {
-        if (_emergencyInSeconds.value > 0) return
         _answerWrong.value = false
+        _solved.value = 0
         _emergencyOpen.value = true
     }
 
@@ -116,19 +126,22 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun submitAnswer(text: String) {
-        if (text.trim().toIntOrNull() == _problem.value.answer) {
-            _emergencyOpen.value = false
-            _outcome.value = RingOutcome.EMERGENCY
-        } else {
-            _answerWrong.value = true
+        if (_outcome.value != null) return
+        val right = text.trim().toIntOrNull() == _problem.value.answer
+        _answerWrong.value = !right
+        _solved.value = if (right) _solved.value + 1 else 0
+        if (_solved.value < EMERGENCY_PROBLEMS) {
             _problem.value = EmergencyProblem.random()
+            return
         }
+        _emergencyOpen.value = false
+        _outcome.value = RingOutcome.EMERGENCY
+        // Registro com 0 flexões: é ele que zera a sequência.
+        viewModelScope.launch { record(0) }
     }
 
-    private fun secondsToEmergency(): Int =
-        ((EMERGENCY_AFTER_MS - RingState.elapsedMs()).coerceAtLeast(0L) / 1000L).toInt()
-
     companion object {
-        const val EMERGENCY_AFTER_MS = 3 * 60 * 1000L
+        /** Contas certas seguidas que a Emergência exige. */
+        const val EMERGENCY_PROBLEMS = 5
     }
 }
