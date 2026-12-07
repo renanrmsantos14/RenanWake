@@ -1,6 +1,6 @@
 # RenanWake
 
-Alarme para Android que só desliga depois de você fazer flexões. A câmera frontal e a detecção de pose (ML Kit, no próprio celular) contam cada repetição. Sem internet, sem gravar vídeo.
+Alarme para Android que só desliga depois de você fazer flexões. A câmera frontal e a detecção de pose (ML Kit, no próprio celular) contam cada repetição. Nada sai do celular e nenhum vídeo é gravado; a internet só é usada para procurar versão nova.
 
 ## Como funciona
 1. Crie um alarme (hora, dias, som e número de flexões; o padrão é 10).
@@ -9,6 +9,8 @@ Alarme para Android que só desliga depois de você fazer flexões. A câmera fr
 
 ## Instalar
 Baixe o APK `renanwake-v<versão>.apk` na página de [Releases](../../releases). A versão aparece no canto da lista de alarmes.
+
+Depois da primeira instalação, o próprio app avisa quando sai versão nova: ao abrir, ele consulta os Releases do GitHub e mostra o botão **Atualizar**, que baixa o APK, confere o SHA-256 publicado e abre o instalador do Android. Na primeira vez o Android pede para liberar "instalar apps desconhecidos" para o RenanWake.
 
 ## Desenvolver
 Kotlin, Jetpack Compose, CameraX, ML Kit Pose Detection, AlarmManager. minSdk 26.
