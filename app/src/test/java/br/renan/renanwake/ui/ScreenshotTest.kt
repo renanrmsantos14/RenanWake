@@ -75,7 +75,7 @@ class ScreenshotTest {
             alarms = listOf(Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10)),
             streak = Streaks.ui(fourDays, thursday),
             permissions = allGranted,
-            update = UpdateUi.Available("0.0.31"), onUpdate = {},
+            update = UpdateUi.Available("0.0.99"), onUpdate = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
