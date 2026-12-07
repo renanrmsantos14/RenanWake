@@ -56,4 +56,13 @@ class BackupTest {
         val json = Backup.encode(alarms, wakes, settings).replace("\"version\":1", "\"version\":99")
         assertNull(Backup.decode(json))
     }
+
+    @Test
+    fun alarmeForaDeFaixaOuMalformadoRecusaOArquivoInteiro() {
+        val ok = Backup.encode(listOf(Alarm(id = 1, hour = 6, minute = 30, pushups = 10)), emptyList(), Settings())
+        assertNotNull(Backup.decode(ok))
+        assertNull(Backup.decode(ok.replace("\"hour\":6", "\"hour\":25")))
+        assertNull(Backup.decode(ok.replace("\"pushups\":10", "\"pushups\":100000")))
+        assertNull(Backup.decode(ok.replace("\"minute\":30", "\"minuto\":30")))
+    }
 }

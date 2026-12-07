@@ -88,7 +88,8 @@ class RingActivity : ComponentActivity() {
                             cameraError = cameraError,
                             onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
                             onOpenEmergency = vm::openEmergency,
-                            emergencyEnabled = settings.emergencyEnabled,
+                            // Sem câmera não há como fazer flexões: a Emergência aparece mesmo desligada.
+                            emergencyEnabled = settings.emergencyEnabled || !cameraGranted || cameraError != null,
                             camera = { modifier ->
                                 // Com o alarme já desligado a câmera sai, mesmo antes de a sequência carregar.
                                 if (outcome == null) {

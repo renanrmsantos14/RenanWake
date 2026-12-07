@@ -190,7 +190,16 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val data = withContext(Dispatchers.IO) {
             runCatching {
-                app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                app.contentResolver.openInputStream(uri)?.use { input ->
+                    val bytes = ByteArray(Backup.MAX_BYTES + 1)
+                    var size = 0
+                    while (size < bytes.size) {
+                        val n = input.read(bytes, size, bytes.size - size)
+                        if (n < 0) break
+                        size += n
+                    }
+                    if (size > Backup.MAX_BYTES) null else String(bytes, 0, size)
+                }
             }.getOrNull()
         }?.let(Backup::decode) ?: return false
         store.all().forEach { AlarmScheduler.cancel(app, it.id) }

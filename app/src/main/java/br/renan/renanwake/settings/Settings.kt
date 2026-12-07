@@ -68,8 +68,8 @@ class SettingsStore(context: Context) {
             risingVolume = prefs[RISING_VOLUME] ?: d.risingVolume,
             vibration = prefs[VIBRATION] ?: d.vibration,
             emergencyEnabled = prefs[EMERGENCY_ENABLED] ?: d.emergencyEnabled,
-            emergencyProblems = prefs[EMERGENCY_PROBLEMS] ?: d.emergencyProblems,
-            defaultPushups = prefs[DEFAULT_PUSHUPS_KEY] ?: d.defaultPushups,
+            emergencyProblems = (prefs[EMERGENCY_PROBLEMS] ?: d.emergencyProblems).coerceIn(Settings.EMERGENCY_PROBLEMS_RANGE),
+            defaultPushups = (prefs[DEFAULT_PUSHUPS_KEY] ?: d.defaultPushups).coerceIn(Settings.PUSHUPS_RANGE),
             diagnostics = prefs[DIAGNOSTICS] ?: d.diagnostics,
         )
     }

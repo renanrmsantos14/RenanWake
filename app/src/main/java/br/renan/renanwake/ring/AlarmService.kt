@@ -76,7 +76,8 @@ class AlarmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!running) {
             val alarmId = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
-            val pushups = intent?.getIntExtra(EXTRA_PUSHUPS, DEFAULT_PUSHUPS) ?: DEFAULT_PUSHUPS
+            val pushups = (intent?.getIntExtra(EXTRA_PUSHUPS, DEFAULT_PUSHUPS) ?: DEFAULT_PUSHUPS)
+                .coerceIn(Settings.PUSHUPS_RANGE)
             RingState.begin(alarmId, pushups)
             createChannel()
             ServiceCompat.startForeground(

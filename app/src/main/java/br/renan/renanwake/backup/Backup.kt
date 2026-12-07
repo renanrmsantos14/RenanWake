@@ -19,6 +19,9 @@ data class BackupData(val alarms: List<Alarm>, val wakes: List<Wake>, val settin
 /** Backup em JSON de alarmes, histórico e configurações. Fica só no aparelho até o usuário compartilhar. */
 object Backup {
     const val VERSION = 1
+
+    /** Tamanho máximo aceito na restauração; um backup real tem poucos kB. */
+    const val MAX_BYTES = 1_000_000
     private const val FILE_NAME = "renanwake-backup.json"
 
     fun encode(alarms: List<Alarm>, wakes: List<Wake>, settings: Settings): String =
@@ -47,9 +50,19 @@ object Backup {
         if (root.getInt("version") != VERSION) return null
         val d = Settings()
         val s = root.getJSONObject("settings")
+        val alarmsJson = root.getJSONArray("alarms")
+        val historyJson = root.getJSONArray("history")
+        val alarms = AlarmStore.decode(alarmsJson.toString())
+        val wakes = HistoryStore.decode(historyJson.toString())
+        // Os decodificadores devolvem lista vazia em item malformado: aqui isso recusa o arquivo inteiro.
+        if (alarms.size != alarmsJson.length() || wakes.size != historyJson.length()) return null
+        if (!alarms.all(::valid) || alarms.map { it.id }.toSet().size != alarms.size) return null
+        if (wakes.any { it.pushups < 0 }) return null
         BackupData(
-            alarms = AlarmStore.decode(root.getJSONArray("alarms").toString()),
-            wakes = HistoryStore.decode(root.getJSONArray("history").toString()),
+            alarms = alarms.map { a ->
+                a.copy(soundUri = a.soundUri?.takeIf { it.startsWith("content://") || it.startsWith("android.resource://") })
+            },
+            wakes = wakes,
             settings = Settings(
                 rigor = Rigor.entries.firstOrNull { it.name == s.optString("rigor") } ?: d.rigor,
                 beep = s.optBoolean("beep", d.beep),
@@ -64,6 +77,10 @@ object Backup {
             ),
         )
     }.getOrNull()
+
+    /** Alarme com hora, dias e flexões dentro das faixas que o app aceita. */
+    private fun valid(a: Alarm): Boolean =
+        a.hour in 0..23 && a.minute in 0..59 && a.days.all { it in 1..7 } && a.pushups in Settings.PUSHUPS_RANGE
 
     /** Grava o backup no cache e devolve o Intent de compartilhar. */
     fun shareIntent(context: Context, json: String): Intent {

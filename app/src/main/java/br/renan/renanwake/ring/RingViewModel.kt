@@ -162,7 +162,9 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openEmergency() {
-        if (!_settings.value.emergencyEnabled) return
+        // Desligada só vale com a câmera funcionando; sem ela o alarme ficaria sem saída.
+        val cameraWorks = _cameraGranted.value && _cameraError.value == null
+        if (!_settings.value.emergencyEnabled && cameraWorks) return
         _answerWrong.value = false
         _solved.value = 0
         _emergencyOpen.value = true
