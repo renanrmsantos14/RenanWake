@@ -11,11 +11,13 @@ import br.renan.renanwake.pose.CounterState
 import br.renan.renanwake.pose.PoseFrame
 import br.renan.renanwake.pose.PushupCounter
 import br.renan.renanwake.pose.PushupPhase
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -95,8 +97,11 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val today = LocalDate.now()
             val time = LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
-            val wakes = history.add(Wake(today, time, target))
-            _done.value = DoneUi(target, Streaks.ui(wakes.map { it.date }.toSet(), today))
+            // A gravação termina mesmo se a tela fechar no meio; se falhar, a tela Concluído aparece igual.
+            val days = withContext(NonCancellable) {
+                runCatching { history.add(Wake(today, time, target)) }.getOrNull()
+            }?.map { it.date }?.toSet() ?: setOf(today)
+            _done.value = DoneUi(target, Streaks.ui(days, today))
         }
     }
 

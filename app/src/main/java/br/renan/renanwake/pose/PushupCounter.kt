@@ -90,6 +90,8 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val dropoutGraceMs: Long = 300,
         /** Profundidade mínima de uma descida para avisar "não contou" (abaixo disso é só ruído). */
         val minAttemptDepth: Float = 0.4f,
+        /** Com cotovelos visíveis, só é tentativa de flexão se eles dobrarem abaixo deste ângulo. */
+        val attemptElbowDeg: Float = 150f,
         /**
          * Quadro com largura de ombros fora de [1/x, x] da média recente é falha do detector
          * (em vídeo real ela caiu de 70 px para 2 px num quadro) e conta como sem corpo.
@@ -134,6 +136,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     private var repStartMs = 0L
     private var maxDrift = 0f
     private var maxDepth = 0f
+    private var minElbow = Float.MAX_VALUE
 
     // Feedback para a tela
     private var depth = 0f
@@ -179,7 +182,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     }
 
     private fun enterNoBody() {
-        if (phase == PushupPhase.DOWN || (descending && maxDepth >= config.minAttemptDepth)) emit(RepEvent.BODY_LOST)
+        if (phase == PushupPhase.DOWN || (descending && wasAttempt())) emit(RepEvent.BODY_LOST)
         phase = PushupPhase.NO_BODY
         hint = when {
             seen.shoulders && !seen.wrists -> HINT_NO_HANDS
@@ -264,12 +267,14 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     repStartMs = ts
                     maxDrift = 0f
                     maxDepth = 0f
+                    minElbow = Float.MAX_VALUE
                 }
                 updateDrift(b)
                 if (depth > maxDepth) maxDepth = depth
+                elbowDeg?.let { if (it < minElbow) minElbow = it }
                 if (isUp) {
                     // Voltou sem chegar embaixo: flexão rasa ou movimento rejeitado.
-                    if (!rejected && maxDepth >= config.minAttemptDepth) emit(RepEvent.SHALLOW)
+                    if (!rejected && wasAttempt()) emit(RepEvent.SHALLOW)
                     clearRep()
                     setTop(b, signal)
                     hint = HINT_GO_DOWN
@@ -334,7 +339,13 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         rejected = false
         maxDrift = 0f
         maxDepth = 0f
+        minElbow = Float.MAX_VALUE
     }
+
+    /** A descida em curso parece uma flexão (e não só o tronco se ajeitando)? */
+    private fun wasAttempt(): Boolean =
+        maxDepth >= config.minAttemptDepth &&
+            (minElbow == Float.MAX_VALUE || minElbow < config.attemptElbowDeg)
 
     private fun resetCalibration() {
         calCount = 0

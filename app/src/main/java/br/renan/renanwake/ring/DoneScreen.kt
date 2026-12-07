@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +32,11 @@ fun DoneScreen(done: DoneUi, onContinue: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(WakeColors.Background).safeDrawingPadding().padding(Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Centralizado quando cabe; rola quando a fonte do sistema é grande.
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterVertically),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Flame(Modifier.size(132.dp))
@@ -53,6 +57,7 @@ fun DoneScreen(done: DoneUi, onContinue: () -> Unit) {
                     WeekRow(done.streak.week, Modifier.padding(Spacing.md))
                 }
             }
+        }
         }
         PrimaryButton(text = "Continuar", onClick = onContinue)
     }

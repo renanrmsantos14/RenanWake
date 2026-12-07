@@ -9,8 +9,18 @@ object RingState {
     @Volatile var pushups = 10
     /** [SystemClock.elapsedRealtime] do início do toque. */
     @Volatile var startedAt = 0L
-    /** A RingActivity está na tela agora. */
-    @Volatile var visible = false
+    /** Instância da RingActivity que está na tela agora (nula = nenhuma). */
+    @Volatile private var visibleOwner: Any? = null
+    val visible: Boolean get() = visibleOwner != null
+
+    fun shown(owner: Any) {
+        visibleOwner = owner
+    }
+
+    /** Só a instância que está na tela pode se dar por escondida (uma antiga fechando não conta). */
+    fun hidden(owner: Any) {
+        if (visibleOwner === owner) visibleOwner = null
+    }
 
     fun begin(alarmId: Int, pushups: Int) {
         this.alarmId = alarmId
@@ -21,7 +31,7 @@ object RingState {
 
     fun reset() {
         active = false
-        visible = false
+        visibleOwner = null
         alarmId = -1
         startedAt = 0L
     }

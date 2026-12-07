@@ -127,11 +127,11 @@ class RingActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        RingState.visible = true
+        RingState.shown(this)
     }
 
     override fun onStop() {
-        RingState.visible = false
+        RingState.hidden(this)
         // Saiu da tela "Concluído": ela não precisa esperar o toque em Continuar.
         if (vm.outcome.value != null) finish()
         super.onStop()
