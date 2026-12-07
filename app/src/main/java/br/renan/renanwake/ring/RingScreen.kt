@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import br.renan.renanwake.pose.CounterState
 import br.renan.renanwake.pose.PushupPhase
@@ -328,10 +329,12 @@ private fun StatusBar(counter: CounterState, cameraError: String?, notice: RepEv
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.displaySmall,
+            // 34sp: "SUBA AGORA" e "DESÇA MAIS" cabem numa linha em tela de 360dp.
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 38.sp),
             color = color,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            softWrap = false,
         )
         if (detail != null) {
             Text(
