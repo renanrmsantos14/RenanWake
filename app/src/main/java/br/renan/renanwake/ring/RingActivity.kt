@@ -14,8 +14,10 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,8 +52,14 @@ class RingActivity : ComponentActivity() {
             val answerWrong by vm.answerWrong.collectAsStateWithLifecycle()
             val solved by vm.solved.collectAsStateWithLifecycle()
             val streakDays by vm.streakDays.collectAsStateWithLifecycle()
+            val settings by vm.settings.collectAsStateWithLifecycle()
             val outcome by vm.outcome.collectAsStateWithLifecycle()
             val done by vm.done.collectAsStateWithLifecycle()
+            // Bipe e voz: criados com a tela e liberados ao sair dela.
+            val coach = remember { Coach(applicationContext) }
+            DisposableEffect(coach) { onDispose { coach.release() } }
+            LaunchedEffect(settings.beep, settings.voice) { coach.configure(settings.beep, settings.voice) }
+            LaunchedEffect(counter) { coach.onState(counter) }
             LaunchedEffect(outcome) {
                 when (outcome) {
                     null -> Unit
@@ -80,6 +88,7 @@ class RingActivity : ComponentActivity() {
                             cameraError = cameraError,
                             onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
                             onOpenEmergency = vm::openEmergency,
+                            emergencyEnabled = settings.emergencyEnabled,
                             camera = { modifier ->
                                 // Com o alarme já desligado a câmera sai, mesmo antes de a sequência carregar.
                                 if (outcome == null) {
@@ -92,6 +101,7 @@ class RingActivity : ComponentActivity() {
                                 problem = problem,
                                 wrong = answerWrong,
                                 solved = solved,
+                                total = settings.emergencyProblems,
                                 streakDays = streakDays,
                                 onSubmit = vm::submitAnswer,
                                 onDismiss = vm::closeEmergency,

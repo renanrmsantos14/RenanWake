@@ -14,10 +14,14 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +29,15 @@ import br.renan.renanwake.R
 import br.renan.renanwake.alarm.Alarm
 import br.renan.renanwake.alarm.AlarmScheduler
 import br.renan.renanwake.alarm.DEFAULT_PUSHUPS
+import br.renan.renanwake.settings.Settings
+import br.renan.renanwake.settings.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Serviço em primeiro plano que mantém o som em loop e a notificação de tela cheia.
@@ -39,6 +52,9 @@ class AlarmService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
+    private var vibrator: Vibrator? = null
+    private var riseJob: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // Se o usuário voltar/fechar a tela, reabre (ou reanuncia em tela cheia) até o alarme terminar.
     private val reopenTicker = object : Runnable {
@@ -71,7 +87,13 @@ class AlarmService : Service() {
             )
             running = true
             acquireWakeLock()
-            startSound(intent?.getStringExtra(EXTRA_SOUND_URI))
+            val soundUri = intent?.getStringExtra(EXTRA_SOUND_URI)
+            // As configurações vêm do DataStore (assíncrono); sem elas, vale o padrão e o alarme toca igual.
+            scope.launch {
+                val settings = runCatching { SettingsStore(applicationContext).current() }.getOrDefault(Settings())
+                startSound(soundUri, settings.risingVolume)
+                if (settings.vibration) startVibration()
+            }
             handler.postDelayed(reopenTicker, REOPEN_INTERVAL_MS)
         }
         return START_REDELIVER_INTENT
@@ -79,6 +101,10 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(reopenTicker)
+        scope.cancel()
+        riseJob = null
+        runCatching { vibrator?.cancel() }
+        vibrator = null
         player?.runCatching { stop() }
         player?.release()
         player = null
@@ -130,7 +156,7 @@ class AlarmService : Service() {
             .apply { acquire(WAKE_LOCK_TIMEOUT_MS) }
     }
 
-    private fun startSound(soundUri: String?) {
+    private fun startSound(soundUri: String?, risingVolume: Boolean) {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audioManager = am
         val attrs = AudioAttributes.Builder()
@@ -138,10 +164,13 @@ class AlarmService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        // Volume de alarme no máximo; o original volta no fim.
+        // Volume de alarme no máximo (ou subindo até ele); o original volta no fim.
         runCatching {
             savedVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
-            am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            val start = if (risingVolume) (max * RISING_START_FRACTION).toInt().coerceIn(1, max) else max
+            am.setStreamVolume(AudioManager.STREAM_ALARM, start, 0)
+            if (start < max) riseJob = scope.launch { rise(am, start, max) }
         }
         focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attrs)
@@ -170,6 +199,33 @@ class AlarmService : Service() {
         }
     }
 
+    /** Sobe o volume de alarme um degrau por vez, chegando ao máximo em [Settings.RISING_VOLUME_MS]. */
+    private suspend fun rise(am: AudioManager, start: Int, max: Int) {
+        val stepMs = Settings.RISING_VOLUME_MS / (max - start)
+        for (volume in start + 1..max) {
+            delay(stepMs)
+            runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0) }
+        }
+    }
+
+    /** Vibra em padrão repetido (0,6 s ligado, 0,4 s parado) até o serviço parar. */
+    @Suppress("DEPRECATION")
+    private fun startVibration() {
+        runCatching {
+            val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(VibratorManager::class.java).defaultVibrator
+            } else {
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator = v
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 400), 0), attrs)
+        }
+    }
+
     private fun restoreVolume() {
         if (savedVolume >= 0) {
             runCatching { audioManager?.setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0) }
@@ -181,6 +237,7 @@ class AlarmService : Service() {
         const val EXTRA_SOUND_URI = "soundUri"
         private const val CHANNEL_ID = "alarm_ringing"
         private const val NOTIFICATION_ID = 1001
+        private const val RISING_START_FRACTION = 0.2f
         private const val REOPEN_INTERVAL_MS = 5_000L
         private const val WAKE_LOCK_TIMEOUT_MS = 60 * 60 * 1000L
 

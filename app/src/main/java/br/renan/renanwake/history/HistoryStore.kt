@@ -26,6 +26,11 @@ class HistoryStore(context: Context) {
         return wakes.first()
     }
 
+    /** Troca o histórico inteiro (restauração de backup), respeitando o limite. */
+    suspend fun replace(list: List<Wake>) {
+        dataStore.edit { prefs -> prefs[key] = encode(list.takeLast(MAX_ENTRIES)) }
+    }
+
     companion object {
         // Pouco mais de um ano de alarmes diários.
         const val MAX_ENTRIES = 400

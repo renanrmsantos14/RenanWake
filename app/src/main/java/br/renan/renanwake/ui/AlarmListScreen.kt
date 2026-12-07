@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import br.renan.renanwake.ui.components.GearIcon
 import br.renan.renanwake.alarm.Alarm
 import br.renan.renanwake.history.StreakUi
 import br.renan.renanwake.ui.components.UpdateCard
@@ -41,6 +45,7 @@ fun AlarmListScreen(
     permissions: PermissionStatus,
     update: UpdateUi?,
     onUpdate: () -> Unit,
+    onOpenSettings: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Alarm) -> Unit,
     onToggle: (Alarm, Boolean) -> Unit,
@@ -59,6 +64,9 @@ fun AlarmListScreen(
         ) {
             Text("RenanWake", style = MaterialTheme.typography.headlineMedium, color = WakeColors.OnBackground)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton(onClick = onOpenSettings) {
+                    GearIcon(WakeColors.Muted, Modifier.size(24.dp).semantics { contentDescription = "Configurações" })
+                }
                 Flame(Modifier.size(24.dp), lit = streak.days > 0)
                 Text(
                     "${streak.days}",

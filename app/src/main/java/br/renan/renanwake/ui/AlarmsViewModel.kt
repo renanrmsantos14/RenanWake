@@ -1,6 +1,14 @@
 package br.renan.renanwake.ui
 
+import br.renan.renanwake.backup.Backup
+import br.renan.renanwake.diagnostics.DiagnosticStore
 import br.renan.renanwake.history.HistoryStore
+import br.renan.renanwake.settings.Settings
+import br.renan.renanwake.settings.SettingsStore
+import android.content.Intent
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import br.renan.renanwake.history.StreakUi
 import br.renan.renanwake.history.Streaks
 import java.time.LocalDate
@@ -22,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,6 +39,18 @@ data class Editor(val alarm: Alarm, val isNew: Boolean)
 
 class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     private val store = AlarmStore(app)
+    private val historyStore = HistoryStore(app)
+    private val settingsStore = SettingsStore(app)
+    private val diagnosticStore = DiagnosticStore(app)
+
+    val settings: StateFlow<Settings> =
+        settingsStore.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    private val _diagnosticsCount = MutableStateFlow(0)
+    val diagnosticsCount: StateFlow<Int> = _diagnosticsCount.asStateFlow()
+
+    private val _updateMessage = MutableStateFlow<String?>(null)
+    val updateMessage: StateFlow<String?> = _updateMessage.asStateFlow()
 
     val alarms: StateFlow<List<Alarm>> =
         store.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -37,7 +58,7 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     // Reconferido quando o app volta à frente, para a sequência virar o dia junto.
     private val today = MutableStateFlow(LocalDate.now())
 
-    val streak: StateFlow<StreakUi> = combine(HistoryStore(app).wakes, today) { wakes, day ->
+    val streak: StateFlow<StreakUi> = combine(historyStore.wakes, today) { wakes, day ->
         Streaks.ui(wakes, day)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Streaks.ui(emptySet(), LocalDate.now()))
 
@@ -95,7 +116,10 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newAlarm() {
-        _editor.value = Editor(Alarm(id = 0, hour = 7, minute = 0), isNew = true)
+        _editor.value = Editor(
+            Alarm(id = 0, hour = 7, minute = 0, pushups = settings.value.defaultPushups),
+            isNew = true,
+        )
     }
 
     fun edit(alarm: Alarm) {
@@ -133,6 +157,63 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val saved = store.upsert(alarm.copy(enabled = enabled))
             AlarmScheduler.schedule(getApplication(), saved)
+        }
+    }
+
+    fun updateSettings(new: Settings) {
+        viewModelScope.launch { settingsStore.update { new } }
+    }
+
+    /** Recontagem das gravações; chamada ao abrir as Configurações e depois de apagar. */
+    fun refreshDiagnosticsCount() {
+        viewModelScope.launch { _diagnosticsCount.value = withContext(Dispatchers.IO) { diagnosticStore.count() } }
+    }
+
+    fun clearDiagnostics() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { diagnosticStore.clear() }
+            refreshDiagnosticsCount()
+        }
+    }
+
+    /** Intent de compartilhar o zip de diagnóstico (nulo sem gravações); a tela abre a folha. */
+    suspend fun shareDiagnostics(): Intent? = withContext(Dispatchers.IO) { diagnosticStore.shareIntent() }
+
+    /** Intent de compartilhar o arquivo de backup com o estado atual. */
+    suspend fun exportBackup(): Intent = withContext(Dispatchers.IO) {
+        val json = Backup.encode(store.all(), historyStore.wakes.first(), settingsStore.current())
+        Backup.shareIntent(getApplication(), json)
+    }
+
+    /** Lê o backup em [uri] e substitui alarmes, histórico e configurações. Devolve false se o arquivo não vale. */
+    suspend fun importBackup(uri: Uri): Boolean {
+        val app = getApplication<Application>()
+        val data = withContext(Dispatchers.IO) {
+            runCatching {
+                app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+            }.getOrNull()
+        }?.let(Backup::decode) ?: return false
+        store.all().forEach { AlarmScheduler.cancel(app, it.id) }
+        store.update { data.alarms }
+        historyStore.replace(data.wakes)
+        settingsStore.update { data.settings }
+        AlarmScheduler.rescheduleAll(app, data.alarms)
+        return true
+    }
+
+    /** Procura atualização agora, sem o limite de uma hora. */
+    fun checkUpdateNow() {
+        viewModelScope.launch {
+            val latest = Updates.latest()
+            _updateMessage.value = when {
+                latest == null -> "Não deu para consultar. Confira a internet."
+                latest.build > BuildConfig.VERSION_CODE -> {
+                    release = latest
+                    if (_update.value !is UpdateUi.Downloading) _update.value = UpdateUi.Available(latest.version)
+                    "Versão nova: v${latest.version}"
+                }
+                else -> "Você está na versão mais recente"
+            }
         }
     }
 
