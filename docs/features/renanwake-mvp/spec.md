@@ -13,7 +13,9 @@ Soneca, modo "celular de lado", estatísticas e histórico, contas na nuvem, wid
 - Pontos usados: ombros, cotovelos, pulsos e nariz, com confiança ≥ 0,5.
 - Sinal: distância vertical entre a média dos ombros e a média dos pulsos, dividida pela largura dos ombros. Em cima, o valor é alto. Embaixo, cai.
 - Calibração: as primeiras 1,5 s com os braços esticados definem a linha de base.
-- Histerese: a flexão conta quando o sinal cai abaixo de 55% da base ("embaixo") e depois volta acima de 85% ("em cima"). O ângulo do cotovelo, quando visível, confirma (<110° embaixo).
+- Histerese: a flexão conta quando o sinal cai abaixo de 55% da base ("embaixo", cotovelo < 110° quando visível) e depois volta "em cima": com cotovelos visíveis, cotovelo ≥ 140° e sinal ≥ 70% da base; sem cotovelos, sinal ≥ 85%.
+- Meia-flexão (sobe sem esticar os braços) não conta. Em vídeo real, ela chega a 80–88% da base com cotovelo em 116–126°, enquanto quem para "em cima" com o braço quase esticado fica em ~80% com cotovelo ≥ 135°.
+- Quadro com largura de ombros 1,6× maior ou menor que a média recente é falha do detector e conta como sem corpo.
 - Sem corpo detectado: a contagem pausa e aparece "Enquadre ombros e mãos".
 - A lógica fica numa classe pura (`PushupCounter`), testada por teste unitário com sequências de poses sintéticas.
 

@@ -36,8 +36,11 @@ data class CounterState(
  * Sinal = (média y dos pulsos − média y dos ombros) / largura dos ombros, sobre pontos suavizados (EMA).
  * É invariante a translação, então chacoalhar o celular (todos os pontos juntos) não muda o sinal.
  * Uma repetição exige: sinal abaixo de [Config.downRatio] da base (e cotovelo < [Config.maxElbowDownDeg]
- * quando visível), pulsos quase parados, ombros descendo de fato, volta acima de [Config.upRatio]
- * e duração mínima de [Config.minRepMs].
+ * quando visível), pulsos quase parados, ombros descendo de fato, volta "em cima" e duração mínima
+ * de [Config.minRepMs]. "Em cima" com cotovelos visíveis = cotovelo ≥ [Config.minUpElbowDeg] e sinal
+ * ≥ [Config.upRatioWithElbow]; sem cotovelos = sinal ≥ [Config.upRatio]. Em vídeos reais, quem para
+ * com o cotovelo quase esticado fica em ~80% da base, e meia-flexão chega a 80–88% com cotovelo
+ * em 116–126°: só o cotovelo separa os dois casos.
  */
 class PushupCounter(val target: Int, private val config: Config = Config()) {
 
@@ -50,7 +53,12 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val minBaseline: Float = 0.3f,
         val straightArmDeg: Float = 150f,
         val downRatio: Float = 0.55f,
+        /** Limiar de subida quando os cotovelos não aparecem. */
         val upRatio: Float = 0.85f,
+        /** Com cotovelos visíveis: ângulo mínimo para considerar o braço esticado em cima. */
+        val minUpElbowDeg: Float = 140f,
+        /** Com cotovelos visíveis: sinal mínimo (fração da base) para considerar em cima. */
+        val upRatioWithElbow: Float = 0.70f,
         val maxElbowDownDeg: Float = 110f,
         val minRepMs: Long = 300,
         val smoothingTauMs: Float = 60f,
@@ -60,6 +68,11 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         val minShoulderShare: Float = 0.5f,
         /** Falhas de detecção até este tempo não interrompem a contagem. */
         val dropoutGraceMs: Long = 300,
+        /**
+         * Quadro com largura de ombros fora de [1/x, x] da média recente é falha do detector
+         * (em vídeo real ela caiu de 70 px para 2 px num quadro) e conta como sem corpo.
+         */
+        val maxShoulderJump: Float = 1.6f,
     )
 
     private class Body(val wx: Float, val wy: Float, val sy: Float, val sw: Float, val angle: Float)
@@ -104,7 +117,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
     fun onFrame(f: PoseFrame): CounterState {
         if (done) return state
         val ts = f.timestampMs
-        val raw = extract(f)
+        val raw = extract(f)?.takeUnless { emaInit && (it.sw > eSw * config.maxShoulderJump || it.sw * config.maxShoulderJump < eSw) }
         val last = lastSeenMs
 
         if (raw == null) {
@@ -170,11 +183,12 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
 
     private fun track(b: Body, signal: Float, ts: Long) {
         val base = baseline ?: return
-        val upLevel = base * config.upRatio
+        val isUp = if (b.angle.isNaN()) signal >= base * config.upRatio
+        else signal >= base * config.upRatioWithElbow && b.angle >= config.minUpElbowDeg
         val downLevel = base * config.downRatio
 
         if (!armed) {
-            if (signal >= upLevel) {
+            if (isUp) {
                 armed = true
                 phase = PushupPhase.UP
                 setTop(b, signal)
@@ -188,8 +202,9 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
         when (phase) {
             PushupPhase.UP -> {
                 if (!descending) {
-                    if (signal >= upLevel) {
-                        if (signal >= (top?.signal ?: Float.NEGATIVE_INFINITY)) setTop(b, signal)
+                    if (isUp) {
+                        // Referência = última pose em cima, para não herdar um quadro antigo ou ruim.
+                        setTop(b, signal)
                         return
                     }
                     descending = true
@@ -198,7 +213,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
                     maxDrift = 0f
                 }
                 updateDrift(b)
-                if (signal >= upLevel) {
+                if (isUp) {
                     // Voltou sem chegar embaixo: flexão rasa ou movimento rejeitado.
                     clearRep()
                     setTop(b, signal)
@@ -227,7 +242,7 @@ class PushupCounter(val target: Int, private val config: Config = Config()) {
             }
             PushupPhase.DOWN -> {
                 updateDrift(b)
-                if (signal < upLevel) return
+                if (!isUp) return
                 val valid = maxDrift <= config.maxWristDrift && ts - repStartMs >= config.minRepMs
                 if (valid) reps++
                 phase = PushupPhase.UP

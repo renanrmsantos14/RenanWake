@@ -52,6 +52,21 @@ class PushupCounterTest {
 
         fun gap(ms: Long) = repeat(frames(ms)) { frame(0f, visible = false) }
 
+        /** Quadro-lixo visto em vídeo real: ombros colapsados num ponto (largura ≈ 2 px). */
+        fun glitch() {
+            val s = Point(CX, 300f, 0.9f)
+            val s2 = Point(CX + 2f, 300f, 0.9f)
+            val w = Point(CX, 560f, 0.9f)
+            states += counter.onFrame(PoseFrame(t, s, s, s2, null, null, w, w))
+            t += FRAME_MS
+        }
+
+        /** Move a profundidade de [from] até [to] em [ms]. */
+        fun move(from: Float, to: Float, ms: Long = 400) {
+            val n = frames(ms)
+            for (i in 1..n) frame(from + (to - from) * ease(i.toFloat() / n))
+        }
+
         /** Uma flexão: desce em downMs, segura embaixo, sobe em upMs, segura em cima. */
         fun rep(depth: Float = 1f, downMs: Long = 500, bottomMs: Long = 100, upMs: Long = 500, topMs: Long = 300) {
             val n = frames(downMs)
@@ -291,6 +306,48 @@ class PushupCounterTest {
         val s = counter.onFrame(PoseFrame(0, p, p, p, p, p, p, p))
         assertEquals(PushupPhase.NO_BODY, s.phase)
         assertEquals(0, s.reps)
+    }
+
+    // Os três testes abaixo reproduzem o que apareceu em vídeos reais do YouTube (MediaPipe BlazePose).
+
+    @Test
+    fun meiasFlexoesSemEsticarOsBracosNaoContam() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        sim.move(0f, 1f)
+        repeat(6) {
+            sim.move(1f, 0.45f, 300) // cotovelo ≈ 130°: não estica
+            sim.move(0.45f, 1f, 300)
+        }
+        assertEquals(0, sim.last.reps)
+        sim.move(1f, 0f, 500)
+        sim.hold(300)
+        assertEquals(1, sim.last.reps)
+    }
+
+    @Test
+    fun paradaComCotoveloQuaseEsticadoConta() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        sim.move(0f, 1f, 500)
+        sim.move(1f, 0.3f, 500) // cotovelo ≈ 145°, sinal ≈ 73% da base
+        sim.hold(800, 0.3f)
+        assertEquals(1, sim.last.reps)
+    }
+
+    @Test
+    fun quadroComOmbrosColapsadosNaoQuebraAProximaFlexao() {
+        val sim = Sim(PushupCounter(10))
+        sim.calibrate()
+        sim.rep()
+        sim.glitch() // no meio do rastreio: descartado pelo salto na largura dos ombros
+        sim.hold(300)
+        sim.gap(400) // perde o corpo e volta com lixo, como aos 8 s do vídeo
+        sim.glitch()
+        sim.hold(300)
+        sim.rep()
+        sim.rep()
+        assertEquals(3, sim.last.reps)
     }
 
     private companion object {

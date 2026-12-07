@@ -24,7 +24,7 @@
 | # | Tarefa | Depende de | Cenário (ação → resultado) | Prova | Nível | Resultado |
 |---|---|---|---|---|---|---|
 | 1 | Esqueleto Gradle/Compose, versão na UI, workflow `apk.yml` (build + teste unitário + Release) | — | push → APK no Release | CI verde + release | Sonnet | |
-| 2 | `PushupCounter` puro + testes unitários | 1 | 5 e 4 (lógica) | teste unitário no CI | Opus | passou (local: 14 testes, kotlinc 2.0.21) |
+| 2 | `PushupCounter` puro + testes unitários | 1 | 5 e 4 (lógica) | teste unitário no CI | Opus | passou (local: 17 testes); vídeos reais: 3/3 no frontal de câmera fixa, meias-flexões ignoradas |
 | 3 | Alarmes: modelo, persistência, lista/edição, agendamento, boot, repetição | 1 | 1, 7, 8, 9 | teste unitário do próximo disparo + uso no Poco | Sonnet | |
 | 4 | Disparo: foreground service, som em loop, tela cheia sobre o bloqueio | 3 | 2, 3 | uso no Poco | Sonnet | |
 | 5 | Tela de flexões: CameraX + ML Kit + contador + emergência após 3 min | 2, 4 | 4, 6 | uso no Poco (você fazendo flexões) | Sonnet | |
@@ -33,6 +33,7 @@
 ## Pendências e fora de escopo
 - Soneca, modo de lado, estatísticas além da sequência.
 - Prova real (cenários 2 a 9) depende de você instalar o APK no Poco X5 Pro.
+- Teste com vídeos do YouTube (07/12/2026, MediaPipe BlazePose): frontal com câmera fixa `moozgJ7WwfQ` 3/3; frontal com câmera em movimento `DP8LBgo9l2Q` 0/2 (rejeitado como celular mexendo, de propósito; sem a trava, 2/2); vistas de lado e 3/4 ficam fora do escopo (largura dos ombros some, confiança < 0,5).
 
 ## Retro
 -
