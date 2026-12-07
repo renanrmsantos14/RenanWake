@@ -3,6 +3,7 @@ package br.renan.renanwake.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import br.renan.renanwake.ring.AlarmService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -17,6 +18,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                // Sobe o serviço primeiro: o som não pode esperar o reagendamento.
+                AlarmStore(app).all().firstOrNull { it.id == id }?.let { AlarmService.start(app, it) }
                 afterFired(app, id)
             } finally {
                 pending.finish()
