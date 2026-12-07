@@ -25,7 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # PR só lê o cache (gravar custava ~16 s por run e nada novo entra); a main grava.
+      # PR também grava cache (padrão é só ler): cache velho deixou o run ~13 s mais lento; o custo de salvar é ~20 s fora do passo Gradle.
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
