@@ -10,7 +10,7 @@ import br.renan.renanwake.pose.CounterState
 import java.util.Locale
 
 /**
- * Bipe e voz da tela de flexões. Tudo no volume de alarme, para soar por cima do toque.
+ * Bipes de etapa e voz da tela de flexões. Tudo no volume de alarme, para soar por cima do toque.
  * Falhas (sem mecanismo de voz, sem ToneGenerator) são ignoradas: a tela não pode cair por isso.
  * Chame [onState] a cada novo estado e [release] ao sair da tela.
  */
@@ -21,7 +21,7 @@ class Coach(context: Context) {
     private var tone: ToneGenerator? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var lastReps = -1
+    private var previous: CounterState? = null
     private var lastSpoken: String? = null
 
     /** Liga ou desliga bipe e voz; o motor de voz só é iniciado na primeira vez que a voz é ligada. */
@@ -34,14 +34,14 @@ class Coach(context: Context) {
         if (voice && tts == null) startTts()
     }
 
-    /** Bipa e fala o número quando contou; senão fala o comando se ele mudou. */
+    /** Bipa a etapa (corpo visto, desceu, contou); fala o número quando contou, senão o comando se mudou. */
     fun onState(state: CounterState) {
         val cmd = command(state)
-        // Primeiro estado (ou tela recriada): só registra as flexões que já existem, sem bipar.
-        val counted = lastReps >= 0 && state.reps > lastReps
-        lastReps = state.reps
-        if (counted) {
-            if (beep) runCatching { tone?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_MS) }
+        // Primeiro estado (ou tela recriada): só registra, sem bipar.
+        val step = cue(previous, state)
+        previous = state
+        if (beep && step != null) runCatching { tone?.startTone(step.tone(), step.durationMs()) }
+        if (step == Cue.COUNTED) {
             speak(state.reps.toString())
         } else if (cmd.spoken != lastSpoken) {
             speak(cmd.spoken)
@@ -88,8 +88,20 @@ class Coach(context: Context) {
         }
     }
 
+    // Ritmos diferentes para distinguir sem olhar: um toque curto, um longo, dois toques.
+    private fun Cue.tone() = when (this) {
+        Cue.READY -> ToneGenerator.TONE_PROP_BEEP
+        Cue.DOWN_OK -> ToneGenerator.TONE_PROP_PROMPT
+        Cue.COUNTED -> ToneGenerator.TONE_PROP_ACK
+    }
+
+    private fun Cue.durationMs() = when (this) {
+        Cue.READY -> 120
+        Cue.DOWN_OK -> 250
+        Cue.COUNTED -> 350
+    }
+
     private companion object {
         const val TONE_VOLUME = 100
-        const val BEEP_MS = 150
     }
 }

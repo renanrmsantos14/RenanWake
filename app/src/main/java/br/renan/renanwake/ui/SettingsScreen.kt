@@ -99,7 +99,7 @@ fun SettingsScreen(
                     }
                 }
                 Text(settings.rigor.description, style = MaterialTheme.typography.bodyMedium, color = WakeColors.Muted)
-                SwitchRow("Bipe a cada flexão", settings.beep) { onChange(settings.copy(beep = it)) }
+                SwitchRow("Bipes de cada etapa", settings.beep) { onChange(settings.copy(beep = it)) }
                 SwitchRow("Falar os comandos", settings.voice) { onChange(settings.copy(voice = it)) }
             }
             Group("Alarme") {
