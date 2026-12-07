@@ -33,7 +33,7 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     private val today = MutableStateFlow(LocalDate.now())
 
     val streak: StateFlow<StreakUi> = combine(HistoryStore(app).wakes, today) { wakes, day ->
-        Streaks.ui(wakes.map { it.date }.toSet(), day)
+        Streaks.ui(wakes, day)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Streaks.ui(emptySet(), LocalDate.now()))
 
     private val _editor = MutableStateFlow<Editor?>(null)

@@ -80,7 +80,6 @@ fun RingScreen(
     pose: PoseUi?,
     cameraGranted: Boolean,
     cameraError: String?,
-    emergencyInSeconds: Int,
     onRequestCamera: () -> Unit,
     onOpenEmergency: () -> Unit,
     camera: @Composable (Modifier) -> Unit,
@@ -152,14 +151,8 @@ fun RingScreen(
                 }
             }
         }
-        if (emergencyInSeconds <= 0) {
-            PrimaryButton(text = "Emergência", onClick = onOpenEmergency, tone = ButtonTone.Neutral)
-        } else {
-            Text(
-                "Emergência libera em %d:%02d".format(emergencyInSeconds / 60, emergencyInSeconds % 60),
-                style = MaterialTheme.typography.bodyMedium,
-                color = WakeColors.Faint,
-            )
+        TextButton(onClick = onOpenEmergency) {
+            Text("NÃO POSSO FAZER FLEXÕES", style = MaterialTheme.typography.labelLarge, color = WakeColors.Faint)
         }
     }
 }
@@ -333,10 +326,12 @@ private fun StatusBar(counter: CounterState, cameraError: String?) {
 fun EmergencyDialog(
     problem: EmergencyProblem,
     wrong: Boolean,
+    solved: Int,
+    streakDays: Int,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) { EmergencyCard(problem, wrong, onSubmit, onDismiss) }
+    Dialog(onDismissRequest = onDismiss) { EmergencyCard(problem, wrong, solved, streakDays, onSubmit, onDismiss) }
 }
 
 /** Conteúdo do diálogo de Emergência, separado para aparecer nos prints. */
@@ -344,9 +339,12 @@ fun EmergencyDialog(
 fun EmergencyCard(
     problem: EmergencyProblem,
     wrong: Boolean,
+    solved: Int,
+    streakDays: Int,
     onSubmit: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val total = RingViewModel.EMERGENCY_PROBLEMS
     var answer by remember(problem) { mutableStateOf("") }
     WakeCard(Modifier.fillMaxWidth()) {
         Column(
@@ -356,11 +354,22 @@ fun EmergencyCard(
         ) {
             Text("Emergência", style = MaterialTheme.typography.headlineSmall, color = WakeColors.OnBackground)
             Text(
-                "Resolva a conta para desligar o alarme sem flexões.",
+                "Acerte $total contas seguidas para desligar o alarme sem flexões.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WakeColors.Muted,
                 textAlign = TextAlign.Center,
             )
+            Text(
+                when (streakDays) {
+                    0 -> "Hoje não conta para a sequência."
+                    1 -> "Sua sequência de 1 dia volta a zero."
+                    else -> "Sua sequência de $streakDays dias volta a zero."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = WakeColors.Orange,
+                textAlign = TextAlign.Center,
+            )
+            Text("Conta ${solved + 1} de $total", style = MaterialTheme.typography.labelLarge, color = WakeColors.Muted)
             Text(problem.text, style = MaterialTheme.typography.headlineMedium, color = WakeColors.Yellow, maxLines = 1)
             OutlinedTextField(
                 value = answer,
@@ -373,7 +382,7 @@ fun EmergencyCard(
             )
             if (wrong) {
                 Text(
-                    "Resposta errada. Aqui vai uma conta nova.",
+                    "Resposta errada. Voltou para a conta 1.",
                     color = WakeColors.Red,
                     style = MaterialTheme.typography.bodyMedium,
                 )

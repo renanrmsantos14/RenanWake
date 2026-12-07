@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** Histórico local dos alarmes desligados com flexões (dia, hora, quantidade). Nada sai do aparelho. */
+/** Histórico local dos alarmes desligados (dia, hora, flexões; 0 = Emergência). Nada sai do aparelho. */
 class HistoryStore(context: Context) {
     private val dataStore = context.applicationContext.wakeDataStore
     private val key = stringPreferencesKey("history")

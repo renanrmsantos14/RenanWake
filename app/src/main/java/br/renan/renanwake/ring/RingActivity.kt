@@ -45,10 +45,11 @@ class RingActivity : ComponentActivity() {
             val pose by vm.pose.collectAsStateWithLifecycle()
             val cameraGranted by vm.cameraGranted.collectAsStateWithLifecycle()
             val cameraError by vm.cameraError.collectAsStateWithLifecycle()
-            val emergencyInSeconds by vm.emergencyInSeconds.collectAsStateWithLifecycle()
             val emergencyOpen by vm.emergencyOpen.collectAsStateWithLifecycle()
             val problem by vm.problem.collectAsStateWithLifecycle()
             val answerWrong by vm.answerWrong.collectAsStateWithLifecycle()
+            val solved by vm.solved.collectAsStateWithLifecycle()
+            val streakDays by vm.streakDays.collectAsStateWithLifecycle()
             val outcome by vm.outcome.collectAsStateWithLifecycle()
             val done by vm.done.collectAsStateWithLifecycle()
             LaunchedEffect(outcome) {
@@ -77,7 +78,6 @@ class RingActivity : ComponentActivity() {
                             pose = pose,
                             cameraGranted = cameraGranted,
                             cameraError = cameraError,
-                            emergencyInSeconds = emergencyInSeconds,
                             onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
                             onOpenEmergency = vm::openEmergency,
                             camera = { modifier ->
@@ -91,6 +91,8 @@ class RingActivity : ComponentActivity() {
                             EmergencyDialog(
                                 problem = problem,
                                 wrong = answerWrong,
+                                solved = solved,
+                                streakDays = streakDays,
                                 onSubmit = vm::submitAnswer,
                                 onDismiss = vm::closeEmergency,
                             )

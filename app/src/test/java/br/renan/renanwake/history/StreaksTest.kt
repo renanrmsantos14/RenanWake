@@ -55,4 +55,16 @@ class StreaksTest {
         assertTrue(ui.doneToday)
         assertFalse(Streaks.ui(days(-1), monday).doneToday)
     }
+
+    @Test
+    fun emergenciaZeraASequenciaEFlexoesDepoisRecomecam() {
+        fun wake(offset: Long, pushups: Int) = Wake(monday.plusDays(offset), "06:00", pushups)
+        val before = listOf(wake(-3, 10), wake(-2, 10), wake(-1, 10))
+        assertEquals(3, Streaks.ui(before, monday).days)
+        val used = before + wake(0, 0)
+        assertEquals(0, Streaks.ui(used, monday).days)
+        assertFalse(Streaks.ui(used, monday).week.any { it.done })
+        assertEquals(1, Streaks.ui(used + wake(0, 10), monday).days)
+        assertEquals(2, Streaks.ui(used + wake(0, 10) + wake(1, 10), monday.plusDays(1)).days)
+    }
 }
