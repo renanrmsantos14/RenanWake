@@ -24,7 +24,7 @@ fun PermissionsCard(
 ) {
     WakeCard(modifier = modifier.fillMaxWidth(), border = WakeColors.Yellow) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text("Para o alarme funcionar", style = MaterialTheme.typography.titleLarge)
+            Text("Para o alarme funcionar", style = MaterialTheme.typography.titleLarge, color = WakeColors.OnBackground)
             if (!status.camera) {
                 PermissionItem(
                     "Câmera: conta as flexões. O vídeo é analisado no celular e nunca é gravado nem enviado.",

@@ -359,7 +359,7 @@ fun EmergencyCard(
                 color = WakeColors.Muted,
                 textAlign = TextAlign.Center,
             )
-            Text(problem.text, style = MaterialTheme.typography.displaySmall, color = WakeColors.Yellow)
+            Text(problem.text, style = MaterialTheme.typography.headlineMedium, color = WakeColors.Yellow, maxLines = 1)
             OutlinedTextField(
                 value = answer,
                 onValueChange = { answer = it.filter { c -> c.isDigit() || c == '-' } },

@@ -81,6 +81,12 @@ fun AlarmEditScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // O seletor usa displayLarge para os dígitos; o do app (96sp) não cabe nele.
+            MaterialTheme(
+                typography = MaterialTheme.typography.copy(
+                    displayLarge = MaterialTheme.typography.displayMedium,
+                ),
+            ) {
             TimePicker(
                 state = timeState,
                 colors = TimePickerDefaults.colors(
@@ -94,6 +100,7 @@ fun AlarmEditScreen(
                     timeSelectorUnselectedContentColor = WakeColors.OnBackground,
                 ),
             )
+            }
             Section("Repetir") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (day in 1..7) {
