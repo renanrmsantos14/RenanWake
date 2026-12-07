@@ -1,13 +1,13 @@
 # RenanWake MVP
 
 - Nível: 2 (app novo, várias telas, câmera e agendamento)
-- Etapa: 5 de 7 Construir
-- Próximo passo: construir tarefas 1 a 5 · sozinho
-- Branch e PR: feat/renanwake-mvp · ainda não
+- Etapa: 6 de 7 Revisar
+- Próximo passo: revisão, prints no PR e merge · sozinho (Renan autorizou seguir sem consulta em 07/12/2026)
+- Branch e PR: feat/renanwake-mvp · https://github.com/renanrmsantos14/RenanWake/pull/1
 - Protótipo: "Duolingo escuro" (paleta verde #58CC02, laranja #FF9600, azul #1CB0F6 sobre #131F24, botões 3D, Nunito)
 - Go: 07/12/2026 14:58 por Renan (card "Kotlin + ML Kit (Recomendado)", que era o Go com o plano atual)
 - PROD: não se aplica (APK no GitHub Releases)
-- Atualizado: 07/12/2026 14:50
+- Atualizado: 07/12/2026 16:10
 
 ## Decisões
 | Data | Decisão | Por quê | Quem decidiu |
@@ -18,6 +18,9 @@
 | 07/12/2026 | 10 flexões por padrão | Acorda sem virar treino | Renan |
 | 07/12/2026 | Incluir sequência de dias (🔥 e semana) com histórico local simples | Motivação diária, estilo Duolingo | Renan |
 | 07/12/2026 | UI moderna inspirada em Pushy/Duolingo; direção editorial descartada | Pedido do Renan; escolhido "Duolingo escuro" após 2 rodadas (7 variações) | Renan |
+| 07/12/2026 | Feedback ao vivo na câmera (o que vê, o que contou, por que não contou), como no Pushy; seguir sem consulta até o release | Pedido do Renan | Renan |
+| 07/12/2026 | Chama e marcas desenhadas no código, sem emoji | Emoji muda de aparência entre aparelhos e não sai nos prints do CI | Renan Code |
+| 07/12/2026 | Emergência não conta para a sequência | A sequência premia as flexões | Renan Code |
 | 07/12/2026 | Kotlin + Compose + CameraX + ML Kit, GPL-3.0, APK via Releases (Rust descartado) | Detecção já é nativa na GPU; APIs de alarme só em Kotlin | Renan |
 
 ## Tarefas e provas
@@ -28,7 +31,8 @@
 | 3 | Alarmes: modelo, persistência, lista/edição, agendamento, boot, repetição | 1 | 1, 7, 8, 9 | teste unitário do próximo disparo + uso no Poco | Sonnet | |
 | 4 | Disparo: foreground service, som em loop, tela cheia sobre o bloqueio | 3 | 2, 3 | uso no Poco | Sonnet | |
 | 5 | Tela de flexões: CameraX + ML Kit + contador + emergência após 3 min | 2, 4 | 4, 6 | uso no Poco (você fazendo flexões) | Sonnet | |
-| 6 | UI "Duolingo escuro" + sequência de dias (histórico local) | 1–5 | 1, 4 + tela Concluído com 🔥 | print no CI/emulador + uso no Poco | Sonnet | |
+| 6 | UI "Duolingo escuro" + sequência de dias (histórico local) | 1–5 | 1, 4 + tela Concluído com chama | print no CI (Roborazzi) + uso no Poco | Fable | |
+| 7 | Feedback ao vivo na câmera | 2, 5 | 4, 10 | teste unitário dos eventos + print no CI + uso no Poco | Fable | |
 
 ## Pendências e fora de escopo
 - Soneca, modo de lado, estatísticas além da sequência.
