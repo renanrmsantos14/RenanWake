@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import br.renan.renanwake.alarm.Alarm
 import br.renan.renanwake.history.StreakUi
+import br.renan.renanwake.ui.components.UpdateCard
+import br.renan.renanwake.update.UpdateUi
 import br.renan.renanwake.permissions.PermissionStatus
 import br.renan.renanwake.ui.components.AlarmCard
 import br.renan.renanwake.ui.components.Flame
@@ -37,6 +39,8 @@ fun AlarmListScreen(
     alarms: List<Alarm>,
     streak: StreakUi,
     permissions: PermissionStatus,
+    update: UpdateUi?,
+    onUpdate: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Alarm) -> Unit,
     onToggle: (Alarm, Boolean) -> Unit,
@@ -68,6 +72,9 @@ fun AlarmListScreen(
             contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (update != null) {
+                item { UpdateCard(update, onUpdate) }
+            }
             item { StreakCard(streak) }
             if (!permissions.allGranted) {
                 item {

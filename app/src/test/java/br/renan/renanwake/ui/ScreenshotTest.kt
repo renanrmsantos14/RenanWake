@@ -24,6 +24,7 @@ import br.renan.renanwake.ring.DoneScreen
 import br.renan.renanwake.ring.DoneUi
 import br.renan.renanwake.ring.EmergencyCard
 import br.renan.renanwake.ring.EmergencyProblem
+import br.renan.renanwake.update.UpdateUi
 import br.renan.renanwake.ring.PoseUi
 import br.renan.renanwake.ring.RingScreen
 import br.renan.renanwake.ui.theme.RenanWakeTheme
@@ -62,6 +63,19 @@ class ScreenshotTest {
             ),
             streak = Streaks.ui(fourDays, thursday),
             permissions = allGranted,
+            update = null, onUpdate = {},
+            onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
+            onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
+        )
+    }
+
+    @Test
+    fun listaAtualizacao() = shot("lista-atualizacao") {
+        AlarmListScreen(
+            alarms = listOf(Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10)),
+            streak = Streaks.ui(fourDays, thursday),
+            permissions = allGranted,
+            update = UpdateUi.Available("0.0.31"), onUpdate = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
@@ -73,6 +87,7 @@ class ScreenshotTest {
             alarms = emptyList(),
             streak = Streaks.ui(emptySet(), thursday),
             permissions = allGranted.copy(camera = false, fullScreen = false),
+            update = null, onUpdate = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
