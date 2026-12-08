@@ -29,10 +29,13 @@ data class Settings(
     val defaultPushups: Int = DEFAULT_PUSHUPS,
     /** Grava os números das poses de cada alarme para medir a contagem. */
     val diagnostics: Boolean = false,
+    /** Meta de flexões por dia, só para o anel do dia. */
+    val dailyGoal: Int = 30,
 ) {
     companion object {
         val EMERGENCY_PROBLEMS_RANGE = 3..10
         val PUSHUPS_RANGE = 1..50
+        val DAILY_GOAL_RANGE = 10..500
         const val RISING_VOLUME_MS = 30_000L
     }
 }
@@ -56,6 +59,7 @@ class SettingsStore(context: Context) {
             prefs[EMERGENCY_PROBLEMS] = s.emergencyProblems.coerceIn(Settings.EMERGENCY_PROBLEMS_RANGE)
             prefs[DEFAULT_PUSHUPS_KEY] = s.defaultPushups.coerceIn(Settings.PUSHUPS_RANGE)
             prefs[DIAGNOSTICS] = s.diagnostics
+            prefs[DAILY_GOAL] = s.dailyGoal.coerceIn(Settings.DAILY_GOAL_RANGE)
         }
     }
 
@@ -71,6 +75,7 @@ class SettingsStore(context: Context) {
             emergencyProblems = (prefs[EMERGENCY_PROBLEMS] ?: d.emergencyProblems).coerceIn(Settings.EMERGENCY_PROBLEMS_RANGE),
             defaultPushups = (prefs[DEFAULT_PUSHUPS_KEY] ?: d.defaultPushups).coerceIn(Settings.PUSHUPS_RANGE),
             diagnostics = prefs[DIAGNOSTICS] ?: d.diagnostics,
+            dailyGoal = (prefs[DAILY_GOAL] ?: d.dailyGoal).coerceIn(Settings.DAILY_GOAL_RANGE),
         )
     }
 
@@ -84,5 +89,6 @@ class SettingsStore(context: Context) {
         val EMERGENCY_PROBLEMS = intPreferencesKey("settings.emergencyProblems")
         val DEFAULT_PUSHUPS_KEY = intPreferencesKey("settings.defaultPushups")
         val DIAGNOSTICS = booleanPreferencesKey("settings.diagnostics")
+        val DAILY_GOAL = intPreferencesKey("settings.dailyGoal")
     }
 }

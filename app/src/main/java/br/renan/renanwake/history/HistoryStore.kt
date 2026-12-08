@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** Histórico local dos alarmes desligados (dia, hora, flexões; 0 = Emergência). Nada sai do aparelho. */
+/** Histórico local de flexões (dia, hora, quantidade, origem; 0 = Emergência). Nada sai do aparelho. */
 class HistoryStore(context: Context) {
     private val dataStore = context.applicationContext.wakeDataStore
     private val key = stringPreferencesKey("history")
@@ -26,18 +26,29 @@ class HistoryStore(context: Context) {
         return wakes.first()
     }
 
+    /** Remove a última ocorrência igual a [wake] e devolve o histórico novo. */
+    suspend fun remove(wake: Wake): List<Wake> {
+        dataStore.edit { prefs ->
+            val list = decode(prefs[key]).toMutableList()
+            val i = list.lastIndexOf(wake)
+            if (i >= 0) list.removeAt(i)
+            prefs[key] = encode(list)
+        }
+        return wakes.first()
+    }
+
     /** Troca o histórico inteiro (restauração de backup), respeitando o limite. */
     suspend fun replace(list: List<Wake>) {
         dataStore.edit { prefs -> prefs[key] = encode(list.takeLast(MAX_ENTRIES)) }
     }
 
     companion object {
-        // Pouco mais de um ano de alarmes diários.
-        const val MAX_ENTRIES = 400
+        // Vários anos de alarmes, treinos e lançamentos diários.
+        const val MAX_ENTRIES = 5000
 
         fun encode(list: List<Wake>): String = JSONArray().apply {
             list.forEach { w ->
-                put(JSONObject().put("d", w.date.toString()).put("t", w.time).put("n", w.pushups))
+                put(JSONObject().put("d", w.date.toString()).put("t", w.time).put("n", w.pushups).put("s", w.source.code))
             }
         }.toString()
 
@@ -47,7 +58,7 @@ class HistoryStore(context: Context) {
                 val array = JSONArray(json)
                 (0 until array.length()).map { i ->
                     val o = array.getJSONObject(i)
-                    Wake(LocalDate.parse(o.getString("d")), o.getString("t"), o.getInt("n"))
+                    Wake(LocalDate.parse(o.getString("d")), o.getString("t"), o.getInt("n"), Source.fromCode(if (o.has("s")) o.getString("s") else null))
                 }
             }.getOrDefault(emptyList())
         }

@@ -4,6 +4,7 @@ import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -40,6 +41,7 @@ fun CameraPreview(
         val executor = Executors.newSingleThreadExecutor()
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var bound: Array<UseCase> = emptyArray()
         providerFuture.addListener({
             try {
                 val cameraProvider = providerFuture.get()
@@ -61,6 +63,7 @@ fun CameraPreview(
                     .build()
                     .also { it.setAnalyzer(executor, analyzer) }
                 cameraProvider.unbindAll()
+                bound = arrayOf(preview, analysis)
                 cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_FRONT_CAMERA,
@@ -72,7 +75,8 @@ fun CameraPreview(
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
-            provider?.unbindAll()
+            // Só os casos de uso desta tela: unbindAll derrubaria a câmera de outra tela (alarme sobre o treino).
+            provider?.unbind(*bound)
             executor.shutdown()
         }
     }

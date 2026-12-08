@@ -74,6 +74,9 @@ fun RepEvent.message(): String = when (this) {
  * Tela de flexões sem estado próprio. A câmera entra pelo slot [camera]. Tudo o que o detector
  * enxerga aparece por cima dela: partes do corpo, ângulo do cotovelo, profundidade e o resultado
  * de cada tentativa.
+ *
+ * Com [onFinish] a tela vira treino livre: sem meta (o cabeçalho mostra só o número de flexões), sem
+ * Emergência e com o botão "Terminar". Sem ele (alarme) nada muda.
  */
 @Composable
 fun RingScreen(
@@ -84,6 +87,7 @@ fun RingScreen(
     onRequestCamera: () -> Unit,
     onOpenEmergency: () -> Unit,
     emergencyEnabled: Boolean,
+    onFinish: (() -> Unit)? = null,
     camera: @Composable (Modifier) -> Unit,
 ) {
     // Aviso da última tentativa: aparece a cada novo evento e some sozinho.
@@ -112,7 +116,7 @@ fun RingScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ProgressHeader(counter.reps, counter.target)
+        if (onFinish == null) ProgressHeader(counter.reps, counter.target) else FreeHeader(counter.reps)
         Box(
             Modifier.weight(1f).fillMaxWidth().clip(CameraShape).background(Color.Black)
                 .border(3.dp, frameColor, CameraShape),
@@ -154,7 +158,9 @@ fun RingScreen(
                 }
             }
         }
-        if (emergencyEnabled) {
+        if (onFinish != null) {
+            PrimaryButton(text = "Terminar", onClick = onFinish, tone = ButtonTone.Blue)
+        } else if (emergencyEnabled) {
             TextButton(onClick = onOpenEmergency) {
                 Text("NÃO POSSO FAZER FLEXÕES", style = MaterialTheme.typography.labelLarge, color = WakeColors.Faint)
             }
@@ -190,6 +196,23 @@ private fun ProgressHeader(reps: Int, target: Int) {
             }
         }
         Text("$reps / $target", style = MaterialTheme.typography.titleLarge, color = WakeColors.OnBackground)
+    }
+}
+
+/** Cabeçalho do treino livre: sem meta, só quantas flexões já saíram. */
+@Composable
+private fun FreeHeader(reps: Int) {
+    Row(
+        Modifier.fillMaxWidth().height(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("Treino livre", style = MaterialTheme.typography.titleMedium, color = WakeColors.Muted)
+        Text(
+            if (reps == 1) "1 flexão" else "$reps flexões",
+            style = MaterialTheme.typography.titleLarge,
+            color = WakeColors.OnBackground,
+        )
     }
 }
 

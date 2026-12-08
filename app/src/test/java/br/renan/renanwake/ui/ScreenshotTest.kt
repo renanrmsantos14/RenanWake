@@ -11,7 +11,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.renan.renanwake.alarm.Alarm
+import br.renan.renanwake.history.Source
+import br.renan.renanwake.history.Stats
+import br.renan.renanwake.history.StreakUi
 import br.renan.renanwake.history.Streaks
+import br.renan.renanwake.history.Wake
+import br.renan.renanwake.ui.components.DeleteWakeCard
+import br.renan.renanwake.ui.components.LogPushupsCard
+import br.renan.renanwake.ui.components.MainTab
 import br.renan.renanwake.permissions.PermissionStatus
 import br.renan.renanwake.pose.BodySeen
 import br.renan.renanwake.pose.CounterState
@@ -54,46 +61,164 @@ class ScreenshotTest {
         captureRoboImage("build/prints/$name.png") { RenanWakeTheme { content() } }
     }
 
-    @Test
-    fun lista() = shot("lista") {
+    /** Casca das abas com cabeçalho, versão e barra inferior, como o app a monta. */
+    private fun tabbed(name: String, tab: MainTab, streak: StreakUi, content: @Composable () -> Unit) = shot(name) {
+        MainScaffold(tab = tab, onTab = {}, streak = streak, onOpenSettings = {}, content = content)
+    }
+
+    private fun alarmesContent(
+        alarms: List<Alarm>,
+        permissions: PermissionStatus,
+        update: UpdateUi? = null,
+    ): @Composable () -> Unit = {
         AlarmListScreen(
-            alarms = listOf(
-                Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10),
-                Alarm(id = 2, hour = 9, minute = 0, days = setOf(6, 7), enabled = false, pushups = 20),
-            ),
-            streak = Streaks.ui(fourDays, thursday),
-            permissions = allGranted,
-            update = null, onUpdate = {},
-            onOpenSettings = {},
+            alarms = alarms,
+            permissions = permissions,
+            update = update, onUpdate = {},
             onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
             onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
         )
     }
 
+    private val twoAlarms = listOf(
+        Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10),
+        Alarm(id = 2, hour = 9, minute = 0, days = setOf(6, 7), enabled = false, pushups = 20),
+    )
+
     @Test
-    fun listaAtualizacao() = shot("lista-atualizacao") {
-        AlarmListScreen(
-            alarms = listOf(Alarm(id = 1, hour = 6, minute = 30, days = setOf(1, 2, 3, 4, 5), pushups = 10)),
-            streak = Streaks.ui(fourDays, thursday),
-            permissions = allGranted,
-            update = UpdateUi.Available("0.0.99"), onUpdate = {},
-            onOpenSettings = {},
-            onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
-            onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
-        )
+    fun lista() = tabbed("lista", MainTab.ALARMES, Streaks.ui(fourDays, thursday), alarmesContent(twoAlarms, allGranted))
+
+    @Test
+    fun alarmes() = tabbed("alarmes", MainTab.ALARMES, Streaks.ui(fourDays, thursday), alarmesContent(twoAlarms, allGranted))
+
+    @Test
+    fun listaAtualizacao() = tabbed(
+        "lista-atualizacao", MainTab.ALARMES, Streaks.ui(fourDays, thursday),
+        alarmesContent(twoAlarms.take(1), allGranted, UpdateUi.Available("0.0.99")),
+    )
+
+    @Test
+    fun listaPrimeiroUso() = tabbed(
+        "lista-primeiro-uso", MainTab.ALARMES, Streaks.ui(emptySet(), thursday),
+        alarmesContent(emptyList(), allGranted.copy(camera = false, fullScreen = false)),
+    )
+
+    private val todayWakes = listOf(
+        Wake(thursday, "06:31", 10, Source.ALARM),
+        Wake(thursday, "12:10", 8, Source.TRAINING),
+        Wake(thursday, "18:45", 5, Source.MANUAL),
+    )
+
+    private fun hojeShot(name: String, wakes: List<Wake>, goal: Int = 30, tab: MainTab = MainTab.HOJE) {
+        val streak = Streaks.ui(wakes, thursday)
+        tabbed(name, tab, streak) {
+            HomeScreen(
+                stats = Stats.summary(wakes, thursday),
+                dailyGoal = goal,
+                streak = streak,
+                todayWakes = Stats.todayWakes(wakes, thursday),
+                update = null, onUpdate = {},
+                onTrain = {}, onLog = {},
+            )
+        }
     }
 
     @Test
-    fun listaPrimeiroUso() = shot("lista-primeiro-uso") {
-        AlarmListScreen(
-            alarms = emptyList(),
-            streak = Streaks.ui(emptySet(), thursday),
-            permissions = allGranted.copy(camera = false, fullScreen = false),
-            update = null, onUpdate = {},
-            onOpenSettings = {},
-            onAdd = {}, onOpen = {}, onToggle = { _, _ -> },
-            onRequestCamera = {}, onRequestNotifications = {}, onOpenExactAlarms = {}, onOpenFullScreen = {},
+    fun hoje() = hojeShot("hoje", todayWakes)
+
+    @Test
+    fun hojeVazio() = hojeShot("hoje-vazio", emptyList())
+
+    @Test
+    fun hojeMetaBatida() = hojeShot(
+        "hoje-meta-batida",
+        todayWakes + Wake(thursday, "20:00", 12, Source.TRAINING),
+    )
+
+    @Test
+    fun registrar() = shot("registrar") {
+        val streak = Streaks.ui(todayWakes, thursday)
+        Box(Modifier.fillMaxSize()) {
+            MainScaffold(tab = MainTab.HOJE, onTab = {}, streak = streak, onOpenSettings = {}) {
+                HomeScreen(
+                    stats = Stats.summary(todayWakes, thursday),
+                    dailyGoal = 30,
+                    streak = streak,
+                    todayWakes = Stats.todayWakes(todayWakes, thursday),
+                    update = null, onUpdate = {},
+                    onTrain = {}, onLog = {},
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(Color(0xCC000000)).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LogPushupsCard(onConfirm = {}, onCancel = {})
+            }
+        }
+    }
+
+    // Duas semanas até quinta 10/12/2026 (hoje), com as três origens, uma Emergência e um dia em branco.
+    private val progressWakes = buildList {
+        val plan = listOf(
+            -13 to listOf(Wake(thursday.minusDays(13), "06:30", 10, Source.ALARM)),
+            -12 to listOf(Wake(thursday.minusDays(12), "06:31", 10, Source.ALARM), Wake(thursday.minusDays(12), "19:05", 12, Source.TRAINING)),
+            -11 to listOf(Wake(thursday.minusDays(11), "06:30", 10, Source.ALARM)),
+            -9 to listOf(Wake(thursday.minusDays(9), "07:02", 0, Source.ALARM)),
+            -8 to listOf(Wake(thursday.minusDays(8), "06:30", 15, Source.ALARM), Wake(thursday.minusDays(8), "18:20", 20, Source.MANUAL)),
+            -7 to listOf(Wake(thursday.minusDays(7), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(7), "12:40", 25, Source.TRAINING)),
+            -6 to listOf(Wake(thursday.minusDays(6), "06:32", 10, Source.ALARM)),
+            -5 to listOf(Wake(thursday.minusDays(5), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(5), "21:00", 30, Source.MANUAL)),
+            -4 to listOf(Wake(thursday.minusDays(4), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(4), "13:15", 18, Source.TRAINING)),
+            -3 to listOf(Wake(thursday.minusDays(3), "06:29", 10, Source.ALARM)),
+            -2 to listOf(Wake(thursday.minusDays(2), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(2), "17:50", 22, Source.TRAINING)),
+            -1 to listOf(Wake(thursday.minusDays(1), "06:31", 10, Source.ALARM), Wake(thursday.minusDays(1), "20:10", 16, Source.MANUAL)),
+            0 to todayWakes,
         )
+        plan.forEach { addAll(it.second) }
+    }
+
+    private fun progressoShot(name: String, wakes: List<Wake>, days: Int = 7) {
+        val streak = Streaks.ui(wakes, thursday)
+        tabbed(name, MainTab.PROGRESSO, streak) {
+            ProgressScreen(
+                stats = Stats.summary(wakes, thursday),
+                wakes = wakes,
+                today = thursday,
+                onDelete = {},
+                initialDays = days,
+            )
+        }
+    }
+
+    @Test
+    fun progresso() = progressoShot("progresso", progressWakes)
+
+    @Test
+    fun progresso30Dias() = progressoShot("progresso-30-dias", progressWakes, days = 30)
+
+    @Test
+    fun progressoVazio() = progressoShot("progresso-vazio", emptyList())
+
+    @Test
+    fun excluir() = shot("excluir") {
+        val streak = Streaks.ui(progressWakes, thursday)
+        Box(Modifier.fillMaxSize()) {
+            MainScaffold(tab = MainTab.PROGRESSO, onTab = {}, streak = streak, onOpenSettings = {}) {
+                ProgressScreen(
+                    stats = Stats.summary(progressWakes, thursday),
+                    wakes = progressWakes,
+                    today = thursday,
+                    onDelete = {},
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(Color(0xCC000000)).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                DeleteWakeCard(wake = todayWakes.last(), onConfirm = {}, onCancel = {})
+            }
+        }
     }
 
     @Test

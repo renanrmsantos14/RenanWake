@@ -22,6 +22,9 @@ object Backup {
 
     /** Tamanho máximo aceito na restauração; um backup real tem poucos kB. */
     const val MAX_BYTES = 1_000_000
+
+    /** Maior quantidade aceita num registro restaurado; acima disso os totais poderiam estourar. */
+    const val MAX_PUSHUPS = 10_000
     private const val FILE_NAME = "renanwake-backup.json"
 
     fun encode(alarms: List<Alarm>, wakes: List<Wake>, settings: Settings): String =
@@ -40,7 +43,8 @@ object Backup {
                     .put("emergencyEnabled", settings.emergencyEnabled)
                     .put("emergencyProblems", settings.emergencyProblems)
                     .put("defaultPushups", settings.defaultPushups)
-                    .put("diagnostics", settings.diagnostics),
+                    .put("diagnostics", settings.diagnostics)
+                    .put("dailyGoal", settings.dailyGoal),
             )
             .toString()
 
@@ -57,7 +61,7 @@ object Backup {
         // Os decodificadores devolvem lista vazia em item malformado: aqui isso recusa o arquivo inteiro.
         if (alarms.size != alarmsJson.length() || wakes.size != historyJson.length()) return null
         if (!alarms.all(::valid) || alarms.map { it.id }.toSet().size != alarms.size) return null
-        if (wakes.any { it.pushups < 0 }) return null
+        if (wakes.any { it.pushups !in 0..MAX_PUSHUPS }) return null
         BackupData(
             alarms = alarms.map { a ->
                 a.copy(soundUri = a.soundUri?.takeIf { it.startsWith("content://") || it.startsWith("android.resource://") })
@@ -74,6 +78,7 @@ object Backup {
                     .coerceIn(Settings.EMERGENCY_PROBLEMS_RANGE),
                 defaultPushups = s.optInt("defaultPushups", d.defaultPushups).coerceIn(Settings.PUSHUPS_RANGE),
                 diagnostics = s.optBoolean("diagnostics", d.diagnostics),
+                dailyGoal = s.optInt("dailyGoal", d.dailyGoal).coerceIn(Settings.DAILY_GOAL_RANGE),
             ),
         )
     }.getOrNull()

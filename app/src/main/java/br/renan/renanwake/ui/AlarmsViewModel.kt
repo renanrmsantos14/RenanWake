@@ -9,9 +9,14 @@ import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import br.renan.renanwake.history.Source
+import br.renan.renanwake.history.Stats
+import br.renan.renanwake.history.StatsUi
 import br.renan.renanwake.history.StreakUi
+import br.renan.renanwake.history.Wake
 import br.renan.renanwake.history.Streaks
 import java.time.LocalDate
+import java.time.LocalTime
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,9 +63,35 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     // Reconferido quando o app volta à frente, para a sequência virar o dia junto.
     private val today = MutableStateFlow(LocalDate.now())
 
+    /** O dia que as telas consideram "hoje"; o mesmo usado em [streak] e [stats]. */
+    val day: StateFlow<LocalDate> = today
+
     val streak: StateFlow<StreakUi> = combine(historyStore.wakes, today) { wakes, day ->
         Streaks.ui(wakes, day)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Streaks.ui(emptySet(), LocalDate.now()))
+
+    /** Todos os registros, do mais antigo para o mais novo. */
+    val wakes: StateFlow<List<Wake>> =
+        historyStore.wakes.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Totais do dia, semana, mês e geral; viram o dia junto com [today]. */
+    val stats: StateFlow<StatsUi> = combine(historyStore.wakes, today) { list, day ->
+        Stats.summary(list, day)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Stats.summary(emptyList(), LocalDate.now()))
+
+    /** Lança [pushups] flexões feitas fora do app, com a hora de agora e origem manual. */
+    fun addManual(pushups: Int) {
+        if (pushups !in 1..500) return
+        viewModelScope.launch {
+            val time = LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
+            historyStore.add(Wake(LocalDate.now(), time, pushups, Source.MANUAL))
+        }
+    }
+
+    /** Exclui um registro; totais e sequência se recalculam sozinhos. */
+    fun removeWake(wake: Wake) {
+        viewModelScope.launch { historyStore.remove(wake) }
+    }
 
     private val _editor = MutableStateFlow<Editor?>(null)
     val editor: StateFlow<Editor?> = _editor.asStateFlow()

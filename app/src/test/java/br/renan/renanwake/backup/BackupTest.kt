@@ -1,6 +1,7 @@
 package br.renan.renanwake.backup
 
 import br.renan.renanwake.alarm.Alarm
+import br.renan.renanwake.history.Source
 import br.renan.renanwake.history.Wake
 import br.renan.renanwake.pose.Rigor
 import br.renan.renanwake.settings.Settings
@@ -22,6 +23,8 @@ class BackupTest {
     private val wakes = listOf(
         Wake(LocalDate.of(2026, 12, 5), "06:31", 12),
         Wake(LocalDate.of(2026, 12, 6), "06:30", 0),
+        Wake(LocalDate.of(2026, 12, 6), "12:00", 25, Source.TRAINING),
+        Wake(LocalDate.of(2026, 12, 7), "20:00", 9, Source.MANUAL),
     )
     private val settings = Settings(
         rigor = Rigor.STRICT,
@@ -33,6 +36,7 @@ class BackupTest {
         emergencyProblems = 8,
         defaultPushups = 20,
         diagnostics = true,
+        dailyGoal = 80,
     )
 
     @Test
@@ -42,6 +46,22 @@ class BackupTest {
         assertEquals(alarms, data!!.alarms)
         assertEquals(wakes, data.wakes)
         assertEquals(settings, data.settings)
+    }
+
+    @Test
+    fun backupAntigoSemOrigemESemMetaRestauraComPadrao() {
+        val old = """{"version":1,"alarms":[],"history":[{"d":"2026-12-05","t":"06:31","n":12}],""" +
+            """"settings":{"rigor":"NORMAL"}}"""
+        val data = Backup.decode(old)
+        assertNotNull(data)
+        assertEquals(listOf(Wake(LocalDate.of(2026, 12, 5), "06:31", 12, Source.ALARM)), data!!.wakes)
+        assertEquals(Settings().dailyGoal, data.settings.dailyGoal)
+    }
+
+    @Test
+    fun metaDiariaForaDeFaixaEAjustada() {
+        val json = Backup.encode(alarms, wakes, settings).replace("\"dailyGoal\":80", "\"dailyGoal\":9999")
+        assertEquals(Settings.DAILY_GOAL_RANGE.last, Backup.decode(json)!!.settings.dailyGoal)
     }
 
     @Test
@@ -64,5 +84,11 @@ class BackupTest {
         assertNull(Backup.decode(ok.replace("\"hour\":6", "\"hour\":25")))
         assertNull(Backup.decode(ok.replace("\"pushups\":10", "\"pushups\":100000")))
         assertNull(Backup.decode(ok.replace("\"minute\":30", "\"minuto\":30")))
+    }
+
+    @Test
+    fun backupComQuantidadeAbsurdaERecusado() {
+        val json = """{"version":1,"alarms":[],"history":[{"d":"2026-12-07","t":"06:00","n":2147483647}],"settings":{}}"""
+        assertNull(Backup.decode(json))
     }
 }

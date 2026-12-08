@@ -14,7 +14,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Prints da tela de Configurações, gerados no CI em `app/build/prints`. Só dados fictícios. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h1400dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w360dp-h1500dp-xhdpi")
 class SettingsScreenshotTest {
     private fun shot(name: String, content: @Composable () -> Unit) {
         captureRoboImage("build/prints/$name.png") { RenanWakeTheme { content() } }
