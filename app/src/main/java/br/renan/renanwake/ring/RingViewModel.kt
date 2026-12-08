@@ -3,10 +3,8 @@ package br.renan.renanwake.ring
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import br.renan.renanwake.BuildConfig
-import br.renan.renanwake.diagnostics.DiagnosticCsv
 import br.renan.renanwake.diagnostics.DiagnosticRecorder
-import br.renan.renanwake.diagnostics.DiagnosticStore
+import br.renan.renanwake.diagnostics.openDiagnosticRecorder
 import br.renan.renanwake.history.HistoryStore
 import br.renan.renanwake.history.Source
 import br.renan.renanwake.history.StreakUi
@@ -29,16 +27,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 /** Como o alarme terminou. */
 enum class RingOutcome { PUSHUPS, EMERGENCY, STOPPED_ELSEWHERE }
 
-/** Dados da tela "Concluído". */
-data class DoneUi(val pushups: Int, val streak: StreakUi)
+/**
+ * Dados da tela "Concluído". [dayTotal] só vem no treino livre (total de flexões do dia); nulo = alarme.
+ */
+data class DoneUi(val pushups: Int, val streak: StreakUi, val dayTotal: Int? = null)
 
 /** Estado da tela de flexões. As chamadas de pose chegam na thread principal. */
 class RingViewModel(app: Application) : AndroidViewModel(app) {
@@ -94,7 +91,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val loaded = runCatching { SettingsStore(app).current() }.getOrDefault(Settings())
             _settings.value = loaded
-            if (loaded.diagnostics && _outcome.value == null) recorder = createRecorder(app, loaded)
+            if (loaded.diagnostics && _outcome.value == null) recorder = openDiagnosticRecorder(app, loaded, target)
             counter = PushupCounter(target, loaded.rigor.counterConfig())
         }
         viewModelScope.launch {
@@ -104,17 +101,6 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    /** Arquivo de diagnóstico deste alarme; nulo se não der para criar (o alarme segue igual). */
-    private fun createRecorder(app: Application, settings: Settings): DiagnosticRecorder? = runCatching {
-        val now = LocalDateTime.now()
-        val file = DiagnosticStore(app).newFile(now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")))
-        val header = DiagnosticCsv.header(
-            BuildConfig.VERSION_NAME, settings.rigor.name, target,
-            ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-        )
-        DiagnosticRecorder(file, header)
-    }.getOrNull()
 
     /** Fixa o desfecho e fecha o arquivo de diagnóstico, qualquer que seja ele. */
     private fun finish(outcome: RingOutcome) {

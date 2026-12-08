@@ -25,7 +25,7 @@ import br.renan.renanwake.ui.components.WeekRow
 import br.renan.renanwake.ui.theme.Spacing
 import br.renan.renanwake.ui.theme.WakeColors
 
-/** Depois da última flexão: a sequência de dias e a semana. */
+/** Depois da última flexão: a sequência de dias e a semana. Com [DoneUi.dayTotal] é o fim do treino livre. */
 @Composable
 fun DoneScreen(done: DoneUi, onContinue: () -> Unit) {
     Column(
@@ -47,11 +47,23 @@ fun DoneScreen(done: DoneUi, onContinue: () -> Unit) {
                     color = WakeColors.Orange,
                 )
                 Text(
-                    "${done.pushups} flexões feitas. Alarme desligado.",
+                    if (done.dayTotal == null) {
+                        "${done.pushups} flexões feitas. Alarme desligado."
+                    } else {
+                        "${done.pushups} ${if (done.pushups == 1) "flexão" else "flexões"} nesta série."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = WakeColors.Muted,
                     textAlign = TextAlign.Center,
                 )
+                if (done.dayTotal != null) {
+                    Text(
+                        "Hoje: ${done.dayTotal} ${if (done.dayTotal == 1) "flexão" else "flexões"}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = WakeColors.OnBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 WakeCard(Modifier.padding(top = Spacing.md).fillMaxWidth()) {
                     WeekRow(done.streak.week, Modifier.padding(Spacing.md))
                 }
