@@ -47,6 +47,7 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val day by vm.day.collectAsStateWithLifecycle()
     val diagnosticsCount by vm.diagnosticsCount.collectAsStateWithLifecycle()
     val updateMessage by vm.updateMessage.collectAsStateWithLifecycle()
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -134,7 +135,7 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
                     stats = stats,
                     dailyGoal = settings.dailyGoal,
                     streak = streak,
-                    todayWakes = Stats.todayWakes(wakes, LocalDate.now()),
+                    todayWakes = Stats.todayWakes(wakes, day),
                     update = update,
                     onUpdate = vm::installUpdate,
                     onTrain = { context.startActivity(TrainActivity.intent(context)) },
@@ -143,7 +144,7 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
                 MainTab.PROGRESSO -> ProgressScreen(
                     stats = stats,
                     wakes = wakes,
-                    today = LocalDate.now(),
+                    today = day,
                     onDelete = vm::removeWake,
                 )
                 MainTab.ALARMES -> AlarmListScreen(

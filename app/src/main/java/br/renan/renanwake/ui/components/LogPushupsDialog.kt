@@ -58,7 +58,7 @@ fun LogPushupsCard(onConfirm: (Int) -> Unit, onCancel: () -> Unit) {
             )
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.filter(Char::isDigit).take(3) },
+                onValueChange = { text = it.filter(Char::isDigit).take(4) },
                 singleLine = true,
                 isError = text.isNotEmpty() && !valid,
                 placeholder = {

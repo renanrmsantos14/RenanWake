@@ -50,7 +50,8 @@ class TrainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (hasCameraPermission()) vm.setCameraGranted(true) else cameraPermission.launch(Manifest.permission.CAMERA)
         setContent {
-            BackHandler { vm.finish() }
+            // No resumo (ou com a gravação em curso) Voltar fecha; antes disso, termina o treino.
+            BackHandler { if (vm.ended.value) finish() else vm.finish() }
             val counter by vm.counterState.collectAsStateWithLifecycle()
             val pose by vm.pose.collectAsStateWithLifecycle()
             val cameraGranted by vm.cameraGranted.collectAsStateWithLifecycle()
@@ -102,7 +103,12 @@ class TrainActivity : ComponentActivity() {
 
     override fun onStop() {
         // Saiu do resumo: ele não precisa esperar o toque em Continuar.
-        if (vm.done.value != null) finish()
+        if (vm.done.value != null) {
+            finish()
+        } else if (!isChangingConfigurations) {
+            // Saiu do app no meio do treino: grava o que já contou, para não perder se o processo morrer.
+            vm.finish(showSummary = false)
+        }
         super.onStop()
     }
 

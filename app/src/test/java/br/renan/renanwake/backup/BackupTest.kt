@@ -85,4 +85,10 @@ class BackupTest {
         assertNull(Backup.decode(ok.replace("\"pushups\":10", "\"pushups\":100000")))
         assertNull(Backup.decode(ok.replace("\"minute\":30", "\"minuto\":30")))
     }
+
+    @Test
+    fun backupComQuantidadeAbsurdaERecusado() {
+        val json = """{"version":1,"alarms":[],"history":[{"d":"2026-12-07","t":"06:00","n":2147483647}],"settings":{}}"""
+        assertNull(Backup.decode(json))
+    }
 }

@@ -30,7 +30,7 @@ fun DeleteWakeDialog(wake: Wake, onConfirm: () -> Unit, onDismiss: () -> Unit) {
 /** Conteúdo da confirmação, separado do diálogo para aparecer nos prints. */
 @Composable
 fun DeleteWakeCard(wake: Wake, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    val what = if (wake.emergency) "Emergência" else "${wake.pushups} flexões"
+    val what = if (wake.pushups == 1) "1 flexão" else "${wake.pushups} flexões"
     val whenText = (if (wake.time.isBlank()) "" else "às ${wake.time} ") + "de ${wake.date.format(DateFormat)}"
     WakeCard(Modifier.fillMaxWidth()) {
         Column(
@@ -46,11 +46,7 @@ fun DeleteWakeCard(wake: Wake, onConfirm: () -> Unit, onCancel: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Text(
-                if (wake.emergency) {
-                    "Excluir uma Emergência pode devolver a sequência anterior. Os totais são recalculados."
-                } else {
-                    "Os totais e a sequência são recalculados."
-                },
+                "Os totais e a sequência são recalculados.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WakeColors.Muted,
                 textAlign = TextAlign.Center,

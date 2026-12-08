@@ -119,7 +119,8 @@ fun ProgressScreen(
                 }
             }
             items(list) { wake ->
-                WakeRow(wake, trailing = { DeleteButton(onClick = { pending = wake }) })
+                // Emergência não se exclui: apagar o registro devolveria a sequência que ela zerou.
+                if (wake.emergency) WakeRow(wake) else WakeRow(wake, trailing = { DeleteButton(onClick = { pending = wake }) })
             }
         }
     }

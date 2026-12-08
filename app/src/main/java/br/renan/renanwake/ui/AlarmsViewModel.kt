@@ -63,6 +63,9 @@ class AlarmsViewModel(app: Application) : AndroidViewModel(app) {
     // Reconferido quando o app volta à frente, para a sequência virar o dia junto.
     private val today = MutableStateFlow(LocalDate.now())
 
+    /** O dia que as telas consideram "hoje"; o mesmo usado em [streak] e [stats]. */
+    val day: StateFlow<LocalDate> = today
+
     val streak: StateFlow<StreakUi> = combine(historyStore.wakes, today) { wakes, day ->
         Streaks.ui(wakes, day)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Streaks.ui(emptySet(), LocalDate.now()))
