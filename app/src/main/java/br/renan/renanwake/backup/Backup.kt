@@ -40,7 +40,8 @@ object Backup {
                     .put("emergencyEnabled", settings.emergencyEnabled)
                     .put("emergencyProblems", settings.emergencyProblems)
                     .put("defaultPushups", settings.defaultPushups)
-                    .put("diagnostics", settings.diagnostics),
+                    .put("diagnostics", settings.diagnostics)
+                    .put("dailyGoal", settings.dailyGoal),
             )
             .toString()
 
@@ -74,6 +75,7 @@ object Backup {
                     .coerceIn(Settings.EMERGENCY_PROBLEMS_RANGE),
                 defaultPushups = s.optInt("defaultPushups", d.defaultPushups).coerceIn(Settings.PUSHUPS_RANGE),
                 diagnostics = s.optBoolean("diagnostics", d.diagnostics),
+                dailyGoal = s.optInt("dailyGoal", d.dailyGoal).coerceIn(Settings.DAILY_GOAL_RANGE),
             ),
         )
     }.getOrNull()

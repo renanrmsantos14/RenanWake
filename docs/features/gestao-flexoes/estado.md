@@ -31,7 +31,7 @@
 ## Tarefas e provas
 | # | Tarefa | Depende de | Cenário (ação → resultado) | Prova | Nível | Resultado |
 |---|---|---|---|---|---|---|
-| 1 | Dados: `Source` no `Wake`, limite 5000, `remove`, `Stats.kt`, `dailyGoal` em `Settings` e no backup | — | 6, 7, 13 | testes `StreaksTest`, `StatsTest`, `HistoryStoreTest`, `BackupTest` no CI | 4 | |
+| 1 | Dados: `Source` no `Wake`, limite 5000, `remove`, `Stats.kt`, `dailyGoal` em `Settings` e no backup | — | 6, 7, 13 | testes `StreaksTest`, `StatsTest`, `HistoryStoreTest`, `BackupTest` no CI | 4 | escrito; CI pendente |
 | 2 | Navegação em 3 abas, aba Hoje (anel, botões, registros do dia), diálogo "Registrar flexões", "Meta diária" em Configurações | 1 | 1, 2, 5, 10, 11 | prints `hoje`, `hoje-vazio`, `registrar`, `alarmes`, `configuracoes` no CI; uso no celular | 4 → 5 | |
 | 3 | Treino livre: `TrainActivity` + `TrainViewModel`, `RingScreen` em modo sem meta, Terminar, tela de concluído do treino | 1 | 3, 4, 12 | teste do ViewModel (0 flexões não grava), prints `treino` e `treino-concluido`; prints `flexoes*` do alarme sem diferença; uso no celular | 4 → 5 | |
 | 4 | Aba Progresso: gráfico 7/30 dias, totais, recordes, histórico por dia com origem e excluir | 1, 2 | 8, 9 | prints `progresso`, `progresso-vazio`, `excluir` no CI; uso no celular | 4 → 5 | |

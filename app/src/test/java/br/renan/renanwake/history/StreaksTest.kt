@@ -67,4 +67,39 @@ class StreaksTest {
         assertEquals(1, Streaks.ui(used + wake(0, 10), monday).days)
         assertEquals(2, Streaks.ui(used + wake(0, 10) + wake(1, 10), monday.plusDays(1)).days)
     }
+
+    private fun wk(offset: Long, pushups: Int, source: Source = Source.ALARM) =
+        Wake(monday.plusDays(offset), "06:00", pushups, source)
+
+    @Test
+    fun melhorSequenciaSemHistoricoEZero() {
+        assertEquals(0, Streaks.best(emptyList()))
+    }
+
+    @Test
+    fun melhorSequenciaGuardaAMaiorJaAlcancada() {
+        val wakes = listOf(wk(-10, 5), wk(-9, 5), wk(-8, 5), wk(-5, 5), wk(-4, 5), wk(0, 5))
+        assertEquals(3, Streaks.best(wakes))
+    }
+
+    @Test
+    fun emergenciaNoMeioQuebraAMelhorSequencia() {
+        val wakes = listOf(wk(-3, 5), wk(-2, 5), wk(-1, 0), wk(0, 5))
+        assertEquals(2, Streaks.best(wakes))
+    }
+
+    @Test
+    fun treinoDepoisDaEmergenciaNoMesmoDiaEUmaNovaSequenciaDeUm() {
+        val wakes = listOf(wk(0, 0), wk(0, 10, Source.TRAINING))
+        assertEquals(1, Streaks.best(wakes))
+        assertEquals(1, Streaks.ui(wakes, monday).days)
+    }
+
+    @Test
+    fun registroManualOuTreinoMarcaODia() {
+        val wakes = listOf(wk(-1, 10, Source.MANUAL), wk(0, 10, Source.TRAINING))
+        assertEquals(2, Streaks.ui(wakes, monday).days)
+        assertTrue(Streaks.ui(wakes, monday).doneToday)
+        assertEquals(2, Streaks.best(wakes))
+    }
 }

@@ -3,8 +3,20 @@ package br.renan.renanwake.history
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-/** Um alarme desligado: com flexões, ou pela Emergência quando [pushups] é 0. */
-data class Wake(val date: LocalDate, val time: String, val pushups: Int) {
+/** De onde veio um registro: alarme, treino livre ou lançamento manual. */
+enum class Source(val code: String) {
+    ALARM("a"),
+    TRAINING("t"),
+    MANUAL("m");
+
+    companion object {
+        /** Código desconhecido ou ausente vale como [ALARM] (registros antigos). */
+        fun fromCode(code: String?): Source = entries.firstOrNull { it.code == code } ?: ALARM
+    }
+}
+
+/** Um registro de flexões: alarme desligado, treino ou lançamento manual; Emergência quando [pushups] é 0. */
+data class Wake(val date: LocalDate, val time: String, val pushups: Int, val source: Source = Source.ALARM) {
     val emergency: Boolean get() = pushups == 0
 }
 
@@ -35,6 +47,35 @@ object Streaks {
     /** Dias que valem para a sequência: cada Emergência apaga tudo o que veio antes dela. */
     fun days(wakes: List<Wake>): Set<LocalDate> =
         wakes.drop(wakes.indexOfLast { it.emergency } + 1).map { it.date }.toSet()
+
+    /**
+     * Maior sequência de dias seguidos já alcançada. Uma Emergência quebra a sequência em curso
+     * naquele ponto; registros depois dela começam nova contagem.
+     */
+    fun best(wakes: List<Wake>): Int {
+        var best = 0
+        var segment = mutableSetOf<LocalDate>()
+        for (w in wakes) {
+            if (w.emergency) {
+                best = maxOf(best, longestRun(segment))
+                segment = mutableSetOf()
+            } else {
+                segment.add(w.date)
+            }
+        }
+        return maxOf(best, longestRun(segment))
+    }
+
+    private fun longestRun(days: Set<LocalDate>): Int {
+        var best = 0
+        for (d in days) {
+            if (d.minusDays(1) in days) continue
+            var n = 1
+            while (d.plusDays(n.toLong()) in days) n++
+            best = maxOf(best, n)
+        }
+        return best
+    }
 
     /** Segunda a domingo da semana de [today]. */
     fun week(days: Set<LocalDate>, today: LocalDate): List<DayMark> {

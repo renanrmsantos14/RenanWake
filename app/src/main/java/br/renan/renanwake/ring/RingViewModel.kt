@@ -8,6 +8,7 @@ import br.renan.renanwake.diagnostics.DiagnosticCsv
 import br.renan.renanwake.diagnostics.DiagnosticRecorder
 import br.renan.renanwake.diagnostics.DiagnosticStore
 import br.renan.renanwake.history.HistoryStore
+import br.renan.renanwake.history.Source
 import br.renan.renanwake.history.StreakUi
 import br.renan.renanwake.history.Streaks
 import br.renan.renanwake.history.Wake
@@ -150,7 +151,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val today = LocalDate.now()
             // Se a gravação falhar, a tela Concluído aparece igual.
-            val wakes = record(target) ?: listOf(Wake(today, "", target))
+            val wakes = record(target) ?: listOf(Wake(today, "", target, Source.ALARM))
             _done.value = DoneUi(target, Streaks.ui(wakes, today))
         }
     }
@@ -158,7 +159,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     /** Grava o desligamento; termina mesmo se a tela fechar no meio. */
     private suspend fun record(pushups: Int): List<Wake>? = withContext(NonCancellable) {
         val time = LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
-        runCatching { history.add(Wake(LocalDate.now(), time, pushups)) }.getOrNull()
+        runCatching { history.add(Wake(LocalDate.now(), time, pushups, Source.ALARM)) }.getOrNull()
     }
 
     fun openEmergency() {
