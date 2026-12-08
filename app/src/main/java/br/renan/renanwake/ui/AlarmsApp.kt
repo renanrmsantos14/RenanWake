@@ -28,7 +28,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import br.renan.renanwake.history.Stats
 import br.renan.renanwake.permissions.Permissions
+import br.renan.renanwake.train.TrainActivity
+import br.renan.renanwake.ui.components.LogPushupsDialog
+import br.renan.renanwake.ui.components.MainTab
+import java.time.LocalDate
 
 /** Liga o ViewModel às telas sem estado e aos pedidos de permissão do sistema. */
 @Composable
@@ -38,11 +43,15 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
     val editor by vm.editor.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
+    val wakes by vm.wakes.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val diagnosticsCount by vm.diagnosticsCount.collectAsStateWithLifecycle()
     val updateMessage by vm.updateMessage.collectAsStateWithLifecycle()
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(MainTab.HOJE) }
+    var showLog by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // Permissões mudam nos Ajustes: reconfere sempre que o app volta ao primeiro plano.
@@ -113,27 +122,57 @@ fun AlarmsApp(vm: AlarmsViewModel = viewModel()) {
             onBack = { showSettings = false },
         )
     } else if (current == null) {
-        AlarmListScreen(
-            alarms = alarms,
+        BackHandler(enabled = tab != MainTab.HOJE) { tab = MainTab.HOJE }
+        MainScaffold(
+            tab = tab,
+            onTab = { tab = it },
             streak = streak,
-            permissions = permissions,
-            update = update,
-            onUpdate = vm::installUpdate,
             onOpenSettings = { showSettings = true },
-            onAdd = vm::newAlarm,
-            onOpen = vm::edit,
-            onToggle = vm::setEnabled,
-            onRequestCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
-            onRequestNotifications = {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    context.startActivity(Permissions.notificationSettings(context))
-                }
-            },
-            onOpenExactAlarms = { context.startActivity(Permissions.exactAlarmSettings(context)) },
-            onOpenFullScreen = { context.startActivity(Permissions.fullScreenSettings(context)) },
-        )
+        ) {
+            when (tab) {
+                MainTab.HOJE -> HomeScreen(
+                    stats = stats,
+                    dailyGoal = settings.dailyGoal,
+                    streak = streak,
+                    todayWakes = Stats.todayWakes(wakes, LocalDate.now()),
+                    update = update,
+                    onUpdate = vm::installUpdate,
+                    onTrain = { context.startActivity(TrainActivity.intent(context)) },
+                    onLog = { showLog = true },
+                )
+                MainTab.PROGRESSO -> ProgressScreen(
+                    stats = stats,
+                    wakes = wakes,
+                    today = LocalDate.now(),
+                    onDelete = vm::removeWake,
+                )
+                MainTab.ALARMES -> AlarmListScreen(
+                    alarms = alarms,
+                    permissions = permissions,
+                    update = update,
+                    onUpdate = vm::installUpdate,
+                    onAdd = vm::newAlarm,
+                    onOpen = vm::edit,
+                    onToggle = vm::setEnabled,
+                    onRequestCamera = { cameraLauncher.launch(Manifest.permission.CAMERA) },
+                    onRequestNotifications = {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(Permissions.notificationSettings(context))
+                        }
+                    },
+                    onOpenExactAlarms = { context.startActivity(Permissions.exactAlarmSettings(context)) },
+                    onOpenFullScreen = { context.startActivity(Permissions.fullScreenSettings(context)) },
+                )
+            }
+        }
+        if (showLog) {
+            LogPushupsDialog(
+                onConfirm = { vm.addManual(it); showLog = false },
+                onDismiss = { showLog = false },
+            )
+        }
     } else {
         BackHandler(onBack = vm::closeEditor)
         AlarmEditScreen(

@@ -123,6 +123,12 @@ fun SettingsScreen(
                     value = settings.defaultPushups,
                     range = Settings.PUSHUPS_RANGE,
                 ) { onChange(settings.copy(defaultPushups = it)) }
+                Stepper(
+                    label = "Meta diária",
+                    value = settings.dailyGoal,
+                    range = Settings.DAILY_GOAL_RANGE,
+                    step = 5,
+                ) { onChange(settings.copy(dailyGoal = it)) }
                 PrimaryButton("Exportar backup", onExportBackup, tone = ButtonTone.Neutral)
                 PrimaryButton("Restaurar backup", { confirm = Confirm.RESTORE }, tone = ButtonTone.Neutral)
                 PrimaryButton("Procurar atualização", onCheckUpdate, tone = ButtonTone.Neutral)
@@ -247,6 +253,7 @@ private fun Stepper(
     value: Int,
     range: IntRange,
     enabled: Boolean = true,
+    step: Int = 1,
     onValue: (Int) -> Unit,
 ) {
     Row(
@@ -261,14 +268,14 @@ private fun Stepper(
             modifier = Modifier.weight(1f),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            StepButton("−", "Diminuir", enabled && value > range.first) { onValue(value - 1) }
+            StepButton("−", "Diminuir", enabled && value > range.first) { onValue((value - step).coerceAtLeast(range.first)) }
             Text(
                 "$value",
                 style = MaterialTheme.typography.titleLarge,
                 color = if (enabled) WakeColors.Blue else WakeColors.Faint,
                 modifier = Modifier.widthIn(min = 32.dp),
             )
-            StepButton("+", "Aumentar", enabled && value < range.last) { onValue(value + 1) }
+            StepButton("+", "Aumentar", enabled && value < range.last) { onValue((value + step).coerceAtMost(range.last)) }
         }
     }
 }
