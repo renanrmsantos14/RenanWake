@@ -16,6 +16,7 @@ import br.renan.renanwake.history.Stats
 import br.renan.renanwake.history.StreakUi
 import br.renan.renanwake.history.Streaks
 import br.renan.renanwake.history.Wake
+import br.renan.renanwake.ui.components.DeleteWakeCard
 import br.renan.renanwake.ui.components.LogPushupsCard
 import br.renan.renanwake.ui.components.MainTab
 import br.renan.renanwake.permissions.PermissionStatus
@@ -153,6 +154,69 @@ class ScreenshotTest {
                 contentAlignment = Alignment.Center,
             ) {
                 LogPushupsCard(onConfirm = {}, onCancel = {})
+            }
+        }
+    }
+
+    // Duas semanas até quinta 10/12/2026 (hoje), com as três origens, uma Emergência e um dia em branco.
+    private val progressWakes = buildList {
+        val plan = listOf(
+            -13 to listOf(Wake(thursday.minusDays(13), "06:30", 10, Source.ALARM)),
+            -12 to listOf(Wake(thursday.minusDays(12), "06:31", 10, Source.ALARM), Wake(thursday.minusDays(12), "19:05", 12, Source.TRAINING)),
+            -11 to listOf(Wake(thursday.minusDays(11), "06:30", 10, Source.ALARM)),
+            -9 to listOf(Wake(thursday.minusDays(9), "07:02", 0, Source.ALARM)),
+            -8 to listOf(Wake(thursday.minusDays(8), "06:30", 15, Source.ALARM), Wake(thursday.minusDays(8), "18:20", 20, Source.MANUAL)),
+            -7 to listOf(Wake(thursday.minusDays(7), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(7), "12:40", 25, Source.TRAINING)),
+            -6 to listOf(Wake(thursday.minusDays(6), "06:32", 10, Source.ALARM)),
+            -5 to listOf(Wake(thursday.minusDays(5), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(5), "21:00", 30, Source.MANUAL)),
+            -4 to listOf(Wake(thursday.minusDays(4), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(4), "13:15", 18, Source.TRAINING)),
+            -3 to listOf(Wake(thursday.minusDays(3), "06:29", 10, Source.ALARM)),
+            -2 to listOf(Wake(thursday.minusDays(2), "06:30", 10, Source.ALARM), Wake(thursday.minusDays(2), "17:50", 22, Source.TRAINING)),
+            -1 to listOf(Wake(thursday.minusDays(1), "06:31", 10, Source.ALARM), Wake(thursday.minusDays(1), "20:10", 16, Source.MANUAL)),
+            0 to todayWakes,
+        )
+        plan.forEach { addAll(it.second) }
+    }
+
+    private fun progressoShot(name: String, wakes: List<Wake>, days: Int = 7) {
+        val streak = Streaks.ui(wakes, thursday)
+        tabbed(name, MainTab.PROGRESSO, streak) {
+            ProgressScreen(
+                stats = Stats.summary(wakes, thursday),
+                wakes = wakes,
+                today = thursday,
+                onDelete = {},
+                initialDays = days,
+            )
+        }
+    }
+
+    @Test
+    fun progresso() = progressoShot("progresso", progressWakes)
+
+    @Test
+    fun progresso30Dias() = progressoShot("progresso-30-dias", progressWakes, days = 30)
+
+    @Test
+    fun progressoVazio() = progressoShot("progresso-vazio", emptyList())
+
+    @Test
+    fun excluir() = shot("excluir") {
+        val streak = Streaks.ui(progressWakes, thursday)
+        Box(Modifier.fillMaxSize()) {
+            MainScaffold(tab = MainTab.PROGRESSO, onTab = {}, streak = streak, onOpenSettings = {}) {
+                ProgressScreen(
+                    stats = Stats.summary(progressWakes, thursday),
+                    wakes = progressWakes,
+                    today = thursday,
+                    onDelete = {},
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(Color(0xCC000000)).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                DeleteWakeCard(wake = todayWakes.last(), onConfirm = {}, onCancel = {})
             }
         }
     }

@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +33,7 @@ import br.renan.renanwake.ui.components.Flame
 import br.renan.renanwake.ui.components.PrimaryButton
 import br.renan.renanwake.ui.components.UpdateCard
 import br.renan.renanwake.ui.components.WakeCard
+import br.renan.renanwake.ui.components.WakeRow
 import br.renan.renanwake.ui.components.WeekRow
 import br.renan.renanwake.ui.theme.Spacing
 import br.renan.renanwake.ui.theme.WakeColors
@@ -85,7 +84,7 @@ fun HomeScreen(
                 )
             }
         }
-        items(todayWakes) { WakeRowItem(it) }
+        items(todayWakes) { WakeRow(it) }
     }
 }
 
@@ -130,34 +129,6 @@ private fun DayRing(done: Int, goal: Int, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = WakeColors.Muted,
                 )
-            }
-        }
-    }
-}
-
-/** Uma linha da lista de hoje: hora, quantidade e origem por extenso. */
-@Composable
-private fun WakeRowItem(wake: Wake) {
-    WakeCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            Text(
-                wake.time.ifBlank { "--:--" },
-                style = MaterialTheme.typography.titleMedium,
-                color = WakeColors.Muted,
-                modifier = Modifier.widthIn(min = 52.dp),
-            )
-            Text(
-                if (wake.emergency) "Emergência" else "${wake.pushups} flexões",
-                style = MaterialTheme.typography.titleLarge,
-                color = if (wake.emergency) WakeColors.Red else WakeColors.OnBackground,
-                modifier = Modifier.weight(1f),
-            )
-            if (!wake.emergency) {
-                Text(sourceLabel(wake.source), style = MaterialTheme.typography.labelLarge, color = WakeColors.Blue)
             }
         }
     }
