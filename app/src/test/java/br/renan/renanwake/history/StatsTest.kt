@@ -39,14 +39,14 @@ class StatsTest {
     @Test
     fun melhorDiaMaiorSerieEMelhorSequencia() {
         val wakes = listOf(
-            wake(today.minusDays(2), 30),
+            wake(today.minusDays(2), 35),
             wake(today.minusDays(1), 20),
             wake(today.minusDays(1), 10),
             wake(today, 25),
         )
         val s = Stats.summary(wakes, today)
-        assertEquals(DayTotal(today.minusDays(2), 30), s.bestDay)
-        assertEquals(30, s.bestSet)
+        assertEquals(DayTotal(today.minusDays(2), 35), s.bestDay)
+        assertEquals(35, s.bestSet)
         assertEquals(3, s.bestStreak)
     }
 
