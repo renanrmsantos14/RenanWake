@@ -17,6 +17,7 @@ SDK_DIR="$BASE/android-sdk"
 SDK_PACKAGES=("platforms;android-34" "build-tools;34.0.0")
 CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
 mkdir -p "$BASE"
+rm -rf "$BASE"/tmp.*  # sobras de uma execução interrompida
 
 case "$(uname -m)" in
   x86_64) ARCH=x64 ;;
@@ -34,7 +35,7 @@ for d in "$JDK_DIR" "${JAVA_HOME:-}" /usr/lib/jvm/*17*; do
 done
 if [ -z "$JAVA_HOME_FOUND" ]; then
   log "Baixando JDK 17 (Temurin, $ARCH)"
-  TMP="$(mktemp -d)"
+  TMP="$(mktemp -d "$BASE/tmp.XXXXXX")"  # fora do /tmp: limpezas de /tmp/tmp.* de outros processos
   curl -fsSL --retry 3 -o "$TMP/jdk.tar.gz" \
     "https://api.adoptium.net/v3/binary/latest/17/ga/linux/$ARCH/jdk/hotspot/normal/eclipse"
   mkdir -p "$TMP/x"
@@ -53,7 +54,7 @@ export ANDROID_HOME="$SDK_DIR" ANDROID_SDK_ROOT="$SDK_DIR"
 SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
 if [ ! -x "$SDKMANAGER" ]; then
   log "Baixando Android command-line tools (dl.google.com)"
-  TMP="$(mktemp -d)"
+  TMP="$(mktemp -d "$BASE/tmp.XXXXXX")"  # fora do /tmp: limpezas de /tmp/tmp.* de outros processos
   curl -fsSL --retry 3 -o "$TMP/tools.zip" "$CMDLINE_TOOLS_URL"
   if command -v unzip >/dev/null; then unzip -q "$TMP/tools.zip" -d "$TMP/x"
   else python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$TMP/tools.zip" "$TMP/x"
