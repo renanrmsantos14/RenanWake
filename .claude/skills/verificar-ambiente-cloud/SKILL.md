@@ -5,7 +5,7 @@ description: "Verifica o preparo da VM das sessões cloud do Claude Code no Rena
 # Verificar ambiente cloud
 
 ## Cobre
-- Código: `scripts/cloud-setup.sh`, `scripts/testa-cloud-setup.sh`, `.claude/hooks/session-start.sh`, `.claude/settings.json` (SessionStart, matcher `startup|resume|clear|compact`, timeout 600 s), `.gitignore` (exceções de `.claude/`), `.gitattributes` (LF em `*.sh` e `gradlew`).
+- Código: `scripts/cloud-setup.sh`, `scripts/testa-cloud-setup.sh`, `.claude/hooks/session-start.sh`, `.claude/settings.json` (SessionStart, matcher `startup|resume|clear|compact`, timeout 1200 s), `.gitignore` (exceções de `.claude/`), `.gitattributes` (LF em `*.sh` e `gradlew`).
 - Como funciona: o setup script do ambiente "Padrão" em claude.ai/code fica vazio; o hook roda o `cloud-setup.sh` a cada sessão só com `CLAUDE_CODE_REMOTE=true`, grava em `/tmp/cloud-setup.log`, cria `/tmp/cloud-setup.done` no sucesso e nunca trava a sessão. O script instala em `~/.cloud-setup` o JDK 17 (Temurin via api.adoptium.net → GitHub) e o Android SDK (command-line tools de dl.google.com + `platforms;android-<compileSdk>`, lido de `app/build.gradle.kts`, + `build-tools;34.0.0`, padrão do AGP 8.7), grava `JAVA_HOME`, `ANDROID_HOME` e `PATH` no `$CLAUDE_ENV_FILE` (linhas marcadas `# cloud-setup`, substituídas a cada execução) e termina com `./gradlew --version`.
 - Se o AGP mudar, confira o build-tools padrão dele e ajuste `SDK_PACKAGES` no script.
 
@@ -30,7 +30,7 @@ description: "Verifica o preparo da VM das sessões cloud do Claude Code no Rena
 Só a `main` vale para sessões novas (`t3_cloud_session_start` com `baseBranch: "origin/main"`, ambiente "Padrão"). Somente leitura; não rode o setup à mão. Confira:
 - `/tmp/cloud-setup.done` existe e `/tmp/cloud-setup.log` termina em `[cloud-setup] Pronto.`, sem `ERRO`/`FALHOU`.
 - `java -version` → 17 e `echo $ANDROID_HOME` → `~/.cloud-setup/android-sdk`, sem ajuste manual.
-- Tempo do hook abaixo de 600 s (primeira sessão baixa ~500 MB).
+- Tempo do hook abaixo de 1200 s (primeira sessão baixa ~500 MB).
 - Opcional, para promover à linha `Roda na VM:` do CLAUDE.md: `./gradlew testDebugUnitTest` (JVM + Robolectric; baixa ~100 MB do android-all). Nunca `assembleRelease`.
 
 ## Casos de borda
