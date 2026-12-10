@@ -98,5 +98,10 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 
 # ---------- Checagem leve: baixa o Gradle do wrapper sem compilar ----------
-OUT="$(./gradlew --version 2>&1)" || { echo "$OUT" >&2; echo "[cloud-setup] ERRO: ./gradlew --version falhou." >&2; exit 1; }
+# O wrapper não repete download que caiu (timeout de 10 s): até 3 tentativas.
+for try in 1 2 3; do
+  OUT="$(./gradlew --version 2>&1)" && break
+  [ "$try" -lt 3 ] || { echo "$OUT" | grep -v '^\s*at ' >&2; echo "[cloud-setup] ERRO: ./gradlew --version falhou 3 vezes." >&2; exit 1; }
+  log "./gradlew --version falhou (tentativa $try); tentando de novo"
+done
 log "Pronto. JDK 17, Android SDK (${SDK_PACKAGES[*]}), $(grep -m1 '^Gradle ' <<< "$OUT")."
