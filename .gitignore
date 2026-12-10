@@ -7,3 +7,10 @@ local.properties
 .idea/
 .kotlin/
 captures/
+
+# Claude Code: só o que é do projeto vai para o repo
+.claude/*
+!.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
+.verificacao/
