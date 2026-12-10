@@ -17,10 +17,18 @@ COMPILE_SDK="$(sed -n 's/^ *compileSdk *= *\([0-9]*\).*/\1/p' app/build.gradle.k
 SDK_PACKAGES=("platforms;android-$COMPILE_SDK" "build-tools;34.0.0")
 CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
 
-# Temporário no mesmo disco do destino (mv atômico), apagado ao sair.
 mkdir -p "$BASE"
+# Uma execução por vez (hook de startup/resume/clear, ou um setup órfão após o timeout do hook).
+if command -v flock >/dev/null; then exec 9>"$BASE/.lock"; flock 9; fi
+# Temporário no mesmo disco do destino (mv atômico), apagado ao sair. Com o lock, sobras de uma
+# execução morta (SIGKILL no timeout não roda o trap) podem ser apagadas.
+rm -rf "$BASE"/tmp.*
 TMP="$(mktemp -d "$BASE/tmp.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+
+# --retry sozinho não repete queda no meio da transferência nem conexão recusada.
+CURL=(curl -fsSL --retry 3 --retry-connrefused)
+case "$(curl --help all 2>/dev/null)" in *--retry-all-errors*) CURL+=(--retry-all-errors) ;; esac
 
 case "$(uname -m)" in
   x86_64) ARCH=x64 ;;
@@ -38,7 +46,7 @@ for d in "$JDK_DIR" "${JAVA_HOME:-}" /usr/lib/jvm/*17*; do
 done
 if [ -z "$JAVA_HOME_FOUND" ]; then
   log "Baixando JDK 17 (Temurin, $ARCH)"
-  curl -fsSL --retry 3 -o "$TMP/jdk.tar.gz" \
+  "${CURL[@]}" -o "$TMP/jdk.tar.gz" \
     "https://api.adoptium.net/v3/binary/latest/17/ga/linux/$ARCH/jdk/hotspot/normal/eclipse"
   mkdir -p "$TMP/jdk"
   tar -xzf "$TMP/jdk.tar.gz" -C "$TMP/jdk"
@@ -55,7 +63,7 @@ export ANDROID_HOME="$SDK_DIR"
 SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
 if [ ! -x "$SDKMANAGER" ]; then
   log "Baixando Android command-line tools (dl.google.com)"
-  curl -fsSL --retry 3 -o "$TMP/tools.zip" "$CMDLINE_TOOLS_URL"
+  "${CURL[@]}" -o "$TMP/tools.zip" "$CMDLINE_TOOLS_URL"
   if command -v unzip >/dev/null; then unzip -q "$TMP/tools.zip" -d "$TMP/tools"
   else
     python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$TMP/tools.zip" "$TMP/tools"
@@ -69,7 +77,9 @@ missing_packages() { for p in "${SDK_PACKAGES[@]}"; do [ -d "$SDK_DIR/${p//;//}"
 mapfile -t MISSING < <(missing_packages)
 if [ "${#MISSING[@]}" -gt 0 ]; then
   log "Instalando no SDK: ${MISSING[*]}"
-  (yes 2>/dev/null || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "${MISSING[@]}" > /dev/null
+  # Saída do sdkmanager (barras de progresso) fora do log; as últimas linhas entram nele se falhar.
+  (yes 2>/dev/null || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "${MISSING[@]}" > "$TMP/sdkmanager.log" 2>&1 \
+    || { tail -20 "$TMP/sdkmanager.log" | tr '\r' '\n' | tail -20 >&2; echo "[cloud-setup] ERRO: sdkmanager falhou." >&2; exit 1; }
 fi
 # O sdkmanager pode sair com 0 sem instalar: confere de novo.
 mapfile -t MISSING < <(missing_packages)

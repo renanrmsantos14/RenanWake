@@ -6,7 +6,7 @@ set -uo pipefail
 SRC="$(git rev-parse --show-toplevel)"
 BASE="${1:-/tmp/cloud-renanwake-$$}"
 mkdir -p "$BASE/home" "$BASE/repo"
-git -C "$SRC" ls-files -z --cached --others --exclude-standard | (cd "$SRC" && tar --null -T - -cf -) | tar -xf - -C "$BASE/repo"
+git -C "$SRC" ls-files -z --cached --others --exclude-standard | (cd "$SRC" && tar --null --ignore-failed-read -T - -cf -) | tar -xf - -C "$BASE/repo"
 
 P=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Log e marcador do hook dentro da pasta de teste: outras sessões podem testar ao mesmo tempo.
