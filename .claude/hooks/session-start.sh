@@ -15,6 +15,6 @@ if bash scripts/cloud-setup.sh >> "$LOG" 2>&1; then
 else
   # Não bloqueia a sessão: o resumo entra no contexto para a sessão relatar e corrigir.
   echo "[cloud-setup] FALHOU (exit $?). Últimas linhas de $LOG:"
-  grep -v -i 'authtoken' "$LOG" | tail -15
+  tail -15 "$LOG"
 fi
 exit 0
